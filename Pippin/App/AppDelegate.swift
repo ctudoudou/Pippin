@@ -38,13 +38,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func togglePicker() {
-        // Connected in M3 when ScreenPickerCoordinator is wired up.
         PermissionManager.shared.refresh()
         if !PermissionManager.shared.hasScreenRecordingPermission {
+            PermissionManager.shared.requestScreenRecordingPermission()
             showSettingsWindow()
             return
         }
-        AppState.shared.isPickerActive.toggle()
+        ScreenPickerCoordinator.shared.toggle { [weak self] in
+            self?.showSettingsWindow()
+        }
     }
 
     func showSettingsWindow() {
@@ -101,6 +103,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         newItem.target = self
         menu.addItem(newItem)
 
+        let closeAllItem = NSMenuItem(title: "Close All PiP Windows", action: #selector(menuCloseAllPiP), keyEquivalent: "")
+        closeAllItem.target = self
+        menu.addItem(closeAllItem)
+
         menu.addItem(.separator())
 
         let settingsItem = NSMenuItem(title: "Settings…", action: #selector(menuOpenSettings), keyEquivalent: ",")
@@ -115,6 +121,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     @objc private func menuStartPicker() {
         togglePicker()
+    }
+
+    @objc private func menuCloseAllPiP() {
+        PiPWindowManager.shared.closeAll()
     }
 
     @objc private func menuOpenSettings() {
