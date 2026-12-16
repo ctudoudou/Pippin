@@ -5,8 +5,13 @@ import SwiftUI
 @Observable
 final class PickerHUDModel {
     var mode: CaptureMode = .window
-    var showAllSpacesList: Bool = false
+    var showAllSpacesList: Bool = false {
+        didSet {
+            onAllSpacesListToggled?(showAllSpacesList)
+        }
+    }
     var snapshot: ShareableContentSnapshot?
+    @ObservationIgnored var onAllSpacesListToggled: ((Bool) -> Void)?
 }
 
 final class PickerHUDPanel: NSPanel {
@@ -58,6 +63,12 @@ final class PickerHUDWindowController: NSWindowController {
         panel.contentViewController = hosting
 
         super.init(window: panel)
+        model.onAllSpacesListToggled = { [weak self] expanded in
+            self?.updatePanelSize(expanded: expanded)
+            if expanded {
+                self?.focusForSearchIfNeeded()
+            }
+        }
         positionAtBottomCenter()
     }
 
@@ -67,10 +78,14 @@ final class PickerHUDWindowController: NSWindowController {
     }
 
     func positionAtBottomCenter() {
+        updatePanelSize(expanded: model.showAllSpacesList)
+    }
+
+    func updatePanelSize(expanded: Bool) {
         guard let panel = window else { return }
         let visible = screen.visibleFrame
         let width: CGFloat = 520
-        let height: CGFloat = 410
+        let height: CGFloat = expanded ? 410 : 66
         let origin = NSPoint(
             x: round(visible.midX - width / 2),
             y: visible.minY + 28

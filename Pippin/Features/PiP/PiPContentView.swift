@@ -41,6 +41,26 @@ struct PiPContentView: View {
                 isHovering = hovering
             }
         }
+        .contextMenu {
+            if engine.target.mode != .display {
+                Button("Jump to Source") {
+                    onJumpToSource()
+                }
+            }
+            Button(engine.isPaused ? "Resume" : "Pause Frame") {
+                engine.togglePause()
+            }
+            Button("Cycle Opacity (\(Int(opacityLevel * 100))%)") {
+                onCycleOpacity()
+            }
+            Divider()
+            Button("Close PiP") {
+                onClose()
+            }
+            Button("Close All PiP Windows") {
+                PiPWindowManager.shared.closeAll()
+            }
+        }
     }
 
     @ViewBuilder

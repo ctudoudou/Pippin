@@ -58,8 +58,14 @@ final class PiPWindowController: NSWindowController, NSWindowDelegate {
         super.init(window: panel)
         panel.delegate = self
 
-        refreshRootView()
+        panel.alphaValue = 0
+        refreshRootView(applyAlpha: false)
         panel.orderFrontRegardless()
+        NSAnimationContext.runAnimationGroup { context in
+            context.duration = 0.18
+            context.timingFunction = CAMediaTimingFunction(name: .easeOut)
+            panel.animator().alphaValue = opacitySteps[opacityIndex]
+        }
 
         Task { [weak self] in
             guard let self else { return }
@@ -80,10 +86,12 @@ final class PiPWindowController: NSWindowController, NSWindowDelegate {
         window?.close()
     }
 
-    private func refreshRootView() {
+    private func refreshRootView(applyAlpha: Bool = true) {
         guard let panel = window else { return }
         let level = opacitySteps[opacityIndex]
-        panel.alphaValue = level
+        if applyAlpha {
+            panel.alphaValue = level
+        }
 
         let rootView = PiPContentView(
             engine: engine,

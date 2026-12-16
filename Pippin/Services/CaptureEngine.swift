@@ -23,6 +23,7 @@ final class CaptureEngine {
 
     @ObservationIgnored private var stream: SCStream?
     @ObservationIgnored private var outputHandler: StreamOutputHandler?
+    @ObservationIgnored private var terminationObserver: NSObjectProtocol?
     @ObservationIgnored private let sampleQueue = DispatchQueue(
         label: "com.ctudoudou.Pippin.capture",
         qos: .userInteractive
@@ -85,6 +86,7 @@ final class CaptureEngine {
             try await scStream.startCapture()
 
             self.stream = scStream
+            installAppTerminationObserverIfNeeded()
             if status == .starting {
                 status = .running
             }
@@ -104,6 +106,11 @@ final class CaptureEngine {
     }
 
     func stop() {
+        if let observer = terminationObserver {
+            NSWorkspace.shared.notificationCenter.removeObserver(observer)
+            terminationObserver = nil
+        }
+
         let currentStream = stream
         stream = nil
         outputHandler?.setRenderer(nil)
@@ -112,6 +119,26 @@ final class CaptureEngine {
         if let currentStream {
             Task {
                 try? await currentStream.stopCapture()
+            }
+        }
+    }
+
+    private func installAppTerminationObserverIfNeeded() {
+        guard let ownerPID = target.ownerPID else { return }
+        terminationObserver = NSWorkspace.shared.notificationCenter.addObserver(
+            forName: NSWorkspace.didTerminateApplicationNotification,
+            object: nil,
+            queue: .main
+        ) { [weak self] notification in
+            guard let app = notification.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication,
+                  app.processIdentifier == ownerPID else {
+                return
+            }
+            Task { @MainActor [weak self] in
+                guard let self else { return }
+                let appName = app.localizedName ?? self.target.subtitle
+                self.status = .sourceUnavailable("\(appName) was closed.")
+                self.stop()
             }
         }
     }
