@@ -43,31 +43,30 @@ final class PickerHUDWindowController: NSWindowController {
             onCancel: onCancel
         )
 
-        let hosting = NSHostingController(rootView: rootView)
-        hosting.view.wantsLayer = true
-        hosting.view.layer?.backgroundColor = NSColor.clear.cgColor
+        let hostingView = FirstMouseHostingView(rootView: rootView)
+        hostingView.wantsLayer = true
+        hostingView.layer?.backgroundColor = NSColor.clear.cgColor
 
         let panel = PickerHUDPanel(
-            contentRect: NSRect(x: 0, y: 0, width: 480, height: 420),
-            styleMask: [.borderless, .nonactivatingPanel],
+            contentRect: NSRect(x: 0, y: 0, width: 540, height: 74),
+            styleMask: [.borderless],
             backing: .buffered,
             defer: false
         )
         panel.level = .screenSaver
-        panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]
+        panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .ignoresCycle]
         panel.isOpaque = false
         panel.backgroundColor = .clear
         panel.hasShadow = false
         panel.hidesOnDeactivate = false
+        panel.worksWhenModal = true
         panel.isReleasedWhenClosed = false
-        panel.contentViewController = hosting
+        panel.contentView = hostingView
 
         super.init(window: panel)
         model.onAllSpacesListToggled = { [weak self] expanded in
             self?.updatePanelSize(expanded: expanded)
-            if expanded {
-                self?.focusForSearchIfNeeded()
-            }
+            self?.focusPanel()
         }
         positionAtBottomCenter()
     }
@@ -84,8 +83,8 @@ final class PickerHUDWindowController: NSWindowController {
     func updatePanelSize(expanded: Bool) {
         guard let panel = window else { return }
         let visible = screen.visibleFrame
-        let width: CGFloat = 520
-        let height: CGFloat = expanded ? 410 : 66
+        let width: CGFloat = 540
+        let height: CGFloat = expanded ? 420 : 74
         let origin = NSPoint(
             x: round(visible.midX - width / 2),
             y: visible.minY + 28
@@ -95,17 +94,12 @@ final class PickerHUDWindowController: NSWindowController {
 
     func show() {
         positionAtBottomCenter()
-        window?.orderFrontRegardless()
-        if model.showAllSpacesList {
-            window?.makeKey()
-        }
+        focusPanel()
     }
 
-    func focusForSearchIfNeeded() {
-        if model.showAllSpacesList {
-            NSApp.activate(ignoringOtherApps: true)
-            window?.makeKeyAndOrderFront(nil)
-        }
+    func focusPanel() {
+        NSApp.activate(ignoringOtherApps: true)
+        window?.makeKeyAndOrderFront(nil)
     }
 }
 
@@ -115,6 +109,8 @@ private struct PickerHUDView: View {
     let onSelectTarget: (CaptureTarget) -> Void
     let onOpenSettings: () -> Void
     let onCancel: () -> Void
+
+    @Namespace private var modePillNamespace
 
     var body: some View {
         VStack(spacing: 12) {
@@ -132,104 +128,159 @@ private struct PickerHUDView: View {
             capsuleBar
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
-        .padding(.bottom, 4)
-        .animation(.spring(response: 0.24, dampingFraction: 0.85), value: model.showAllSpacesList)
+        .padding(.bottom, 6)
+        .animation(.spring(response: 0.25, dampingFraction: 0.84), value: model.showAllSpacesList)
     }
 
     private var capsuleBar: some View {
-        HStack(spacing: 6) {
-            // Mode selector
-            HStack(spacing: 3) {
-                ForEach(CaptureMode.allCases) { item in
-                    modeButton(item)
+        HStack(alignment: .center, spacing: 8) {
+            // Sliding mode selector
+            HStack(spacing: 2) {
+                ForEach(Array(CaptureMode.allCases.enumerated()), id: \.element.id) { index, item in
+                    modeButton(item, keyHint: "\(index + 1)")
                 }
             }
             .padding(3)
-            .background(Color.primary.opacity(0.08), in: Capsule())
+            .background(Color.black.opacity(0.24), in: Capsule())
 
             dividerLine
 
             // Cross-Space All Windows toggle
-            Button {
-                model.showAllSpacesList.toggle()
-            } label: {
-                HStack(spacing: 5) {
-                    Image(systemName: "square.stack.3d.up")
-                        .font(.system(size: 12, weight: .semibold))
-                    Text("All Spaces")
-                        .font(.system(size: 12, weight: .medium))
+            HUDActionPill(
+                title: "All Spaces",
+                systemImage: "square.stack.3d.up",
+                isActive: model.showAllSpacesList
+            ) {
+                withAnimation(.spring(response: 0.24, dampingFraction: 0.84)) {
+                    model.showAllSpacesList.toggle()
                 }
-                .foregroundStyle(model.showAllSpacesList ? .white : .primary)
-                .padding(.horizontal, 10)
-                .padding(.vertical, 7)
-                .background(
-                    Capsule()
-                        .fill(model.showAllSpacesList ? Color.accentColor : Color.clear)
-                )
             }
-            .buttonStyle(.plain)
             .help("Browse windows across all Spaces (Tab)")
 
             dividerLine
 
             // Settings button
-            Button(action: onOpenSettings) {
-                Image(systemName: "gearshape.fill")
-                    .font(.system(size: 12, weight: .medium))
-                    .foregroundStyle(.secondary)
-                    .frame(width: 28, height: 28)
-                    .contentShape(Circle())
-            }
-            .buttonStyle(.plain)
-            .help("Settings")
+            HUDIconButton(systemImage: "gearshape.fill", help: "Settings", action: onOpenSettings)
 
             // Cancel button
-            Button(action: onCancel) {
-                Image(systemName: "xmark")
-                    .font(.system(size: 11, weight: .bold))
-                    .foregroundStyle(.secondary)
-                    .frame(width: 28, height: 28)
-                    .background(Color.primary.opacity(0.08), in: Circle())
-            }
-            .buttonStyle(.plain)
-            .help("Cancel (Esc)")
+            HUDIconButton(systemImage: "xmark", help: "Cancel (Esc)", isCircleFilled: true, action: onCancel)
         }
         .padding(.horizontal, 10)
         .padding(.vertical, 8)
-        .background(.ultraThinMaterial, in: Capsule())
+        .background(
+            VisualEffectView(material: .hudWindow, blendingMode: .behindWindow, state: .active)
+                .clipShape(Capsule())
+        )
         .overlay(
             Capsule()
-                .strokeBorder(Color.white.opacity(0.24), lineWidth: 1)
+                .strokeBorder(
+                    LinearGradient(
+                        colors: [Color.white.opacity(0.32), Color.white.opacity(0.10)],
+                        startPoint: .top,
+                        endPoint: .bottom
+                    ),
+                    lineWidth: 1
+                )
         )
-        .shadow(color: .black.opacity(0.28), radius: 20, y: 8)
+        .shadow(color: .black.opacity(0.35), radius: 22, y: 10)
     }
 
-    private func modeButton(_ item: CaptureMode) -> some View {
+    private func modeButton(_ item: CaptureMode, keyHint: String) -> some View {
         let isSelected = model.mode == item
         return Button {
-            model.mode = item
+            withAnimation(.spring(response: 0.24, dampingFraction: 0.8)) {
+                model.mode = item
+            }
             onModeChanged(item)
         } label: {
-            HStack(spacing: 5) {
+            HStack(alignment: .center, spacing: 5) {
                 Image(systemName: item.systemImage)
                     .font(.system(size: 12, weight: .semibold))
                 Text(item.label)
                     .font(.system(size: 12, weight: .semibold))
+                Text(keyHint)
+                    .font(.system(size: 9, weight: .bold, design: .rounded))
+                    .foregroundStyle(isSelected ? .white.opacity(0.8) : .secondary)
+                    .padding(.horizontal, 4)
+                    .padding(.vertical, 1)
+                    .background(
+                        RoundedRectangle(cornerRadius: 4, style: .continuous)
+                            .fill(isSelected ? Color.white.opacity(0.22) : Color.primary.opacity(0.08))
+                    )
             }
-            .foregroundStyle(isSelected ? .white : .primary)
+            .foregroundStyle(isSelected ? .white : .primary.opacity(0.88))
             .padding(.horizontal, 11)
             .padding(.vertical, 6)
-            .background(
-                Capsule()
-                    .fill(isSelected ? Color.accentColor : Color.clear)
-            )
+            .background {
+                if isSelected {
+                    Capsule()
+                        .fill(Color.accentColor)
+                        .matchedGeometryEffect(id: "activeModePill", in: modePillNamespace)
+                        .shadow(color: Color.accentColor.opacity(0.4), radius: 6, y: 2)
+                }
+            }
+            .contentShape(Capsule())
         }
         .buttonStyle(.plain)
     }
 
     private var dividerLine: some View {
         Rectangle()
-            .fill(Color.primary.opacity(0.14))
+            .fill(Color.white.opacity(0.16))
             .frame(width: 1, height: 18)
+    }
+}
+
+private struct HUDActionPill: View {
+    let title: String
+    let systemImage: String
+    let isActive: Bool
+    let action: () -> Void
+    @State private var isHovered = false
+
+    var body: some View {
+        Button(action: action) {
+            HStack(alignment: .center, spacing: 5) {
+                Image(systemName: systemImage)
+                    .font(.system(size: 12, weight: .semibold))
+                Text(title)
+                    .font(.system(size: 12, weight: .medium))
+            }
+            .foregroundStyle(isActive ? .white : .primary)
+            .padding(.horizontal, 10)
+            .padding(.vertical, 6)
+            .background(
+                Capsule()
+                    .fill(isActive ? Color.accentColor : (isHovered ? Color.primary.opacity(0.12) : Color.clear))
+            )
+            .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .onHover { isHovered = $0 }
+    }
+}
+
+private struct HUDIconButton: View {
+    let systemImage: String
+    let help: String
+    var isCircleFilled: Bool = false
+    let action: () -> Void
+    @State private var isHovered = false
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: systemImage)
+                .font(.system(size: 11, weight: .bold))
+                .foregroundStyle(isHovered ? .primary : .secondary)
+                .frame(width: 28, height: 28)
+                .background(
+                    Circle()
+                        .fill(isHovered ? Color.primary.opacity(0.16) : (isCircleFilled ? Color.primary.opacity(0.08) : Color.clear))
+                )
+                .contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .help(help)
+        .onHover { isHovered = $0 }
     }
 }

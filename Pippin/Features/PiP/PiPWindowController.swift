@@ -14,6 +14,7 @@ final class PiPWindowController: NSWindowController, NSWindowDelegate {
     private let opacitySteps: [Double] = [1.0, 0.65, 0.35]
     private var opacityIndex: Int = 0
     private var snapWorkItem: DispatchWorkItem?
+    private var resizeAnchorFrame: NSRect?
     private let onClose: (UUID) -> Void
 
     init(target: CaptureTarget, initialOrigin: CGPoint, onClose: @escaping (UUID) -> Void) {
@@ -22,13 +23,13 @@ final class PiPWindowController: NSWindowController, NSWindowDelegate {
         self.onClose = onClose
 
         let aspect = target.aspectRatio
-        let defaultWidth: CGFloat = 380
+        let defaultWidth: CGFloat = 400
         let defaultHeight = round(defaultWidth / aspect)
         let initialFrame = NSRect(
             x: initialOrigin.x,
             y: initialOrigin.y,
             width: defaultWidth,
-            height: max(defaultHeight, 140)
+            height: max(defaultHeight, 150)
         )
 
         let panel = PiPPanel(
@@ -42,7 +43,6 @@ final class PiPWindowController: NSWindowController, NSWindowDelegate {
         panel.collectionBehavior = [
             .canJoinAllSpaces,
             .fullScreenAuxiliary,
-            .stationary,
             .ignoresCycle
         ]
         panel.isMovableByWindowBackground = true
@@ -50,9 +50,10 @@ final class PiPWindowController: NSWindowController, NSWindowDelegate {
         panel.backgroundColor = .clear
         panel.hasShadow = true
         panel.hidesOnDeactivate = false
+        panel.worksWhenModal = true
         panel.isReleasedWhenClosed = false
-        panel.minSize = NSSize(width: 200, height: 112)
-        panel.maxSize = NSSize(width: 1400, height: 1000)
+        panel.minSize = NSSize(width: 220, height: 124)
+        panel.maxSize = NSSize(width: 1440, height: 1000)
         panel.contentAspectRatio = NSSize(width: aspect, height: 1.0)
 
         super.init(window: panel)
@@ -62,7 +63,7 @@ final class PiPWindowController: NSWindowController, NSWindowDelegate {
         refreshRootView(applyAlpha: false)
         panel.orderFrontRegardless()
         NSAnimationContext.runAnimationGroup { context in
-            context.duration = 0.18
+            context.duration = 0.2
             context.timingFunction = CAMediaTimingFunction(name: .easeOut)
             panel.animator().alphaValue = opacitySteps[opacityIndex]
         }
@@ -106,6 +107,13 @@ final class PiPWindowController: NSWindowController, NSWindowDelegate {
             onClose: { [weak self] in
                 guard let self else { return }
                 self.onClose(self.id)
+            },
+            onResizeDrag: { [weak self] translation in
+                self?.handleInteractiveResize(translation: translation)
+            },
+            onResizeEnd: { [weak self] in
+                self?.resizeAnchorFrame = nil
+                self?.scheduleEdgeSnap()
             }
         )
 
@@ -117,6 +125,24 @@ final class PiPWindowController: NSWindowController, NSWindowDelegate {
             hosting.view.layer?.backgroundColor = NSColor.clear.cgColor
             panel.contentViewController = hosting
         }
+    }
+
+    private func handleInteractiveResize(translation: CGSize) {
+        guard let panel = window else { return }
+        if resizeAnchorFrame == nil {
+            resizeAnchorFrame = panel.frame
+        }
+        guard let anchor = resizeAnchorFrame else { return }
+
+        let ratio = engine.contentAspectRatio
+        let proposedWidth = min(max(anchor.width + translation.width, panel.minSize.width), panel.maxSize.width)
+        let proposedHeight = min(max(round(proposedWidth / ratio), panel.minSize.height), panel.maxSize.height)
+        let finalWidth = round(proposedHeight * ratio)
+
+        // Keep top-left corner anchored while dragging bottom-right grip.
+        let newOriginY = anchor.maxY - proposedHeight
+        let newFrame = NSRect(x: anchor.minX, y: newOriginY, width: finalWidth, height: proposedHeight)
+        panel.setFrame(newFrame, display: true)
     }
 
     private func cycleOpacity() {
@@ -142,6 +168,10 @@ final class PiPWindowController: NSWindowController, NSWindowDelegate {
     // MARK: - NSWindowDelegate (Gentle Edge Snapping)
 
     func windowDidMove(_ notification: Notification) {
+        scheduleEdgeSnap()
+    }
+
+    private func scheduleEdgeSnap() {
         guard AppSettings.shared.edgeSnapping else { return }
         snapWorkItem?.cancel()
 
@@ -154,7 +184,6 @@ final class PiPWindowController: NSWindowController, NSWindowDelegate {
 
     private func snapToNearestEdgeIfClose() {
         guard let panel = window, let screen = panel.screen else { return }
-        // Do not fight the user if mouse button is still held down.
         guard NSEvent.pressedMouseButtons == 0 else { return }
 
         let visible = screen.visibleFrame

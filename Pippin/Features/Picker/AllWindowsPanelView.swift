@@ -74,13 +74,23 @@ struct AllWindowsPanelView: View {
                 .frame(maxHeight: 280)
             }
         }
-        .frame(width: 440)
-        .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .frame(width: 460)
+        .background(
+            VisualEffectView(material: .hudWindow, blendingMode: .behindWindow, state: .active)
+                .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+        )
         .overlay(
             RoundedRectangle(cornerRadius: 16, style: .continuous)
-                .strokeBorder(Color.white.opacity(0.22), lineWidth: 1)
+                .strokeBorder(
+                    LinearGradient(
+                        colors: [Color.white.opacity(0.28), Color.white.opacity(0.10)],
+                        startPoint: .top,
+                        endPoint: .bottom
+                    ),
+                    lineWidth: 1
+                )
         )
-        .shadow(color: .black.opacity(0.28), radius: 22, y: 8)
+        .shadow(color: .black.opacity(0.35), radius: 24, y: 10)
     }
 }
 

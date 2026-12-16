@@ -162,6 +162,18 @@ final class CaptureEngine {
             return (filter, cappedPixelSize(for: frame.size, scale: scale))
 
         case let .application(pid, _, _, displayID, fallbackFrame):
+            // Prefer desktop-independent window capture for the app's primary window so it stays
+            // live even when the user switches to another Space or full-screen desktop.
+            let appWindows = content.windows
+                .filter { $0.owningApplication?.processID == pid && $0.windowLayer == 0 && $0.frame.width >= 80 && $0.frame.height >= 60 }
+                .sorted { ($0.frame.width * $0.frame.height) > ($1.frame.width * $1.frame.height) }
+
+            if let primaryWindow = appWindows.first {
+                let filter = SCContentFilter(desktopIndependentWindow: primaryWindow)
+                let frame = primaryWindow.frame.width > 10 ? primaryWindow.frame : fallbackFrame
+                return (filter, cappedPixelSize(for: frame.size, scale: scale))
+            }
+
             guard let scApp = content.applications.first(where: { $0.processID == pid }) else {
                 throw NSError(
                     domain: "Pippin.Capture",

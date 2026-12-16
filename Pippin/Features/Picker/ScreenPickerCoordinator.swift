@@ -114,6 +114,14 @@ final class ScreenPickerCoordinator {
         updateHighlight(at: cursorLocation)
     }
 
+    private func updateCursor(overHUD: Bool) {
+        if overHUD {
+            NSCursor.arrow.set()
+        } else {
+            NSCursor.crosshair.set()
+        }
+    }
+
     private func installEventMonitors() {
         localMouseMonitor = NSEvent.addLocalMonitorForEvents(matching: [.mouseMoved]) { [weak self] event in
             self?.updateHighlight(at: NSEvent.mouseLocation)
@@ -145,7 +153,7 @@ final class ScreenPickerCoordinator {
             return true
         case kVK_Tab:
             hudModel.showAllSpacesList.toggle()
-            hudController?.focusForSearchIfNeeded()
+            hudController?.focusPanel()
             return true
         case kVK_ANSI_1 where !hudModel.showAllSpacesList:
             hudModel.mode = .window
@@ -169,10 +177,12 @@ final class ScreenPickerCoordinator {
 
         // Do not highlight underneath the HUD capsule when cursor is inside it.
         if let hudFrame = hudController?.window?.frame, hudFrame.contains(appKitMouse) {
+            updateCursor(overHUD: true)
             clearAllHighlights()
             hoveredTarget = nil
             return
         }
+        updateCursor(overHUD: false)
 
         let cgMouse = ShareableContentProvider.cgPoint(fromAppKit: appKitMouse)
 

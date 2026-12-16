@@ -68,8 +68,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         let hostingController = NSHostingController(rootView: contentView)
         let window = NSWindow(contentViewController: hostingController)
-        window.title = "Pippin Settings"
-        window.styleMask = [.titled, .closable]
+        window.title = "Pippin"
+        window.titleVisibility = .hidden
+        window.titlebarAppearsTransparent = true
+        window.styleMask = [.titled, .closable, .fullSizeContentView]
+        window.isMovableByWindowBackground = true
         window.isReleasedWhenClosed = false
         window.center()
 

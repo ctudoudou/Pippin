@@ -7,34 +7,41 @@ struct PiPContentView: View {
     let onCycleOpacity: () -> Void
     let onJumpToSource: () -> Void
     let onClose: () -> Void
+    let onResizeDrag: (CGSize) -> Void
+    let onResizeEnd: () -> Void
 
     @State private var isHovering = false
+    @State private var dragStartSize: CGSize = .zero
 
     private let cornerRadius: CGFloat = 14
 
     var body: some View {
         ZStack {
-            VideoDisplayView(engine: engine)
+            VideoDisplayView(engine: engine, onDoubleClick: onJumpToSource)
                 .clipShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
-                .contentShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
-                .onTapGesture(count: 2) {
-                    onJumpToSource()
-                }
 
             statusOverlay
 
             if isHovering || engine.isPaused {
-                controlsOverlay
-                    .transition(.opacity)
+                hoverChrome
+                    .transition(.opacity.animation(.easeInOut(duration: 0.16)))
             }
         }
         .clipShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
         .overlay(
             RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
                 .strokeBorder(
-                    Color.white.opacity(isHovering ? 0.32 : 0.16),
+                    LinearGradient(
+                        colors: [
+                            Color.white.opacity(isHovering ? 0.42 : 0.22),
+                            Color.white.opacity(isHovering ? 0.16 : 0.08)
+                        ],
+                        startPoint: .top,
+                        endPoint: .bottom
+                    ),
                     lineWidth: 1
                 )
+                .allowsHitTesting(false)
         )
         .onHover { hovering in
             withAnimation(.easeInOut(duration: 0.16)) {
@@ -68,42 +75,44 @@ struct PiPContentView: View {
         switch engine.status {
         case .starting:
             ZStack {
-                Color.black.opacity(0.65)
+                Color.black.opacity(0.6)
                 ProgressView()
                     .controlSize(.small)
                     .tint(.white)
             }
+            .allowsHitTesting(false)
         case .running:
             EmptyView()
         case .paused:
             VStack {
-                Spacer()
-                HStack(spacing: 6) {
+                HStack(spacing: 5) {
                     Image(systemName: "pause.fill")
-                        .font(.caption2)
-                    Text("Paused")
-                        .font(.caption.weight(.medium))
+                        .font(.system(size: 9, weight: .bold))
+                    Text("PAUSED")
+                        .font(.system(size: 10, weight: .bold, design: .rounded))
+                        .tracking(0.6)
                 }
                 .foregroundStyle(.white)
-                .padding(.horizontal, 10)
-                .padding(.vertical, 5)
-                .background(.ultraThinMaterial, in: Capsule())
-                .padding(.bottom, 12)
+                .padding(.horizontal, 9)
+                .padding(.vertical, 4)
+                .background(Color.orange.opacity(0.85), in: Capsule())
+                .padding(.top, 10)
+                Spacer()
             }
             .allowsHitTesting(false)
         case let .sourceUnavailable(message), let .error(message):
             ZStack {
-                Color.black.opacity(0.75)
-                VStack(spacing: 8) {
+                Color.black.opacity(0.78)
+                VStack(spacing: 10) {
                     Image(systemName: "exclamationmark.triangle.fill")
                         .font(.title3)
                         .foregroundStyle(.orange)
                     Text(message)
-                        .font(.caption)
-                        .foregroundStyle(.white.opacity(0.9))
+                        .font(.system(size: 12, weight: .medium))
+                        .foregroundStyle(.white.opacity(0.92))
                         .multilineTextAlignment(.center)
                         .lineLimit(3)
-                        .padding(.horizontal, 16)
+                        .padding(.horizontal, 20)
                     Button("Close") {
                         onClose()
                     }
@@ -114,69 +123,121 @@ struct PiPContentView: View {
         }
     }
 
-    private var controlsOverlay: some View {
-        VStack {
-            HStack(spacing: 8) {
-                // Source pill
-                HStack(spacing: 6) {
-                    if let icon = engine.target.appIcon {
-                        Image(nsImage: icon)
-                            .resizable()
-                            .frame(width: 14, height: 14)
-                    }
-                    Text(engine.target.displayTitle)
-                        .font(.system(size: 11, weight: .medium))
-                        .foregroundStyle(.white)
-                        .lineLimit(1)
-                        .truncationMode(.tail)
-                }
-                .padding(.horizontal, 8)
-                .padding(.vertical, 5)
-                .background(.black.opacity(0.55), in: Capsule())
-                .background(.ultraThinMaterial, in: Capsule())
-
-                Spacer(minLength: 4)
-
-                // Compact action cluster
-                HStack(spacing: 2) {
-                    if engine.target.mode != .display {
-                        controlButton(
-                            systemImage: "arrow.up.forward.app",
-                            help: "Jump to Source (Double-click)"
-                        ) {
-                            onJumpToSource()
-                        }
-                    }
-
-                    controlButton(
-                        systemImage: engine.isPaused ? "play.fill" : "pause.fill",
-                        help: engine.isPaused ? "Resume" : "Pause Frame"
-                    ) {
-                        engine.togglePause()
-                    }
-
-                    controlButton(
-                        systemImage: opacitySymbol,
-                        help: "Opacity (\(Int(opacityLevel * 100))%)"
-                    ) {
-                        onCycleOpacity()
-                    }
-
-                    controlButton(
-                        systemImage: "xmark",
-                        help: "Close PiP"
-                    ) {
-                        onClose()
-                    }
-                }
-                .padding(3)
-                .background(.black.opacity(0.55), in: Capsule())
-                .background(.ultraThinMaterial, in: Capsule())
+    private var hoverChrome: some View {
+        ZStack {
+            // Subtle top & bottom gradient vignette for legibility (non-blocking for drag)
+            VStack(spacing: 0) {
+                LinearGradient(
+                    colors: [Color.black.opacity(0.45), Color.clear],
+                    startPoint: .top,
+                    endPoint: .bottom
+                )
+                .frame(height: 44)
+                Spacer()
+                LinearGradient(
+                    colors: [Color.clear, Color.black.opacity(0.55)],
+                    startPoint: .top,
+                    endPoint: .bottom
+                )
+                .frame(height: 54)
             }
-            .padding(8)
+            .allowsHitTesting(false)
 
-            Spacer()
+            // Top bar: Title pill + Close button
+            VStack {
+                HStack(alignment: .center, spacing: 8) {
+                    HStack(spacing: 6) {
+                        if let icon = engine.target.appIcon {
+                            Image(nsImage: icon)
+                                .resizable()
+                                .frame(width: 14, height: 14)
+                        }
+                        Text(engine.target.displayTitle)
+                            .font(.system(size: 11, weight: .semibold))
+                            .foregroundStyle(.white)
+                            .lineLimit(1)
+                            .truncationMode(.tail)
+                    }
+                    .padding(.horizontal, 9)
+                    .padding(.vertical, 5)
+                    .background(Color.black.opacity(0.45), in: Capsule())
+                    .allowsHitTesting(false)
+
+                    Spacer(minLength: 4)
+
+                    PiPControlButton(
+                        systemImage: "xmark",
+                        help: "Close PiP",
+                        isDestructive: true,
+                        action: onClose
+                    )
+                }
+                .padding(10)
+
+                Spacer()
+
+                // Bottom-center floating pill controls + bottom-right resize grip
+                ZStack {
+                    HStack(spacing: 4) {
+                        if engine.target.mode != .display {
+                            PiPControlButton(
+                                systemImage: "arrow.up.forward.app",
+                                help: "Jump to Source (Double-click)",
+                                action: onJumpToSource
+                            )
+                        }
+
+                        PiPControlButton(
+                            systemImage: engine.isPaused ? "play.fill" : "pause.fill",
+                            help: engine.isPaused ? "Resume" : "Pause Frame",
+                            action: { engine.togglePause() }
+                        )
+
+                        PiPControlButton(
+                            systemImage: opacitySymbol,
+                            help: "Opacity (\(Int(opacityLevel * 100))%)",
+                            action: onCycleOpacity
+                        )
+                    }
+                    .padding(.horizontal, 6)
+                    .padding(.vertical, 4)
+                    .background(
+                        Capsule()
+                            .fill(Color.black.opacity(0.58))
+                            .overlay(
+                                Capsule()
+                                    .strokeBorder(Color.white.opacity(0.18), lineWidth: 0.75)
+                            )
+                    )
+
+                    HStack {
+                        Spacer()
+                        resizeGrip
+                    }
+                }
+                .padding(.horizontal, 10)
+                .padding(.bottom, 10)
+            }
         }
+    }
+
+    private var resizeGrip: some View {
+        Image(systemName: "arrow.up.left.and.arrow.down.right")
+            .font(.system(size: 10, weight: .bold))
+            .foregroundStyle(.white.opacity(0.8))
+            .frame(width: 24, height: 24)
+            .background(Color.black.opacity(0.45), in: Circle())
+            .overlay(Circle().strokeBorder(Color.white.opacity(0.18), lineWidth: 0.75))
+            .help("Drag to resize")
+            .gesture(
+                DragGesture(minimumDistance: 1, coordinateSpace: .global)
+                    .onChanged { value in
+                        onResizeDrag(value.translation)
+                    }
+                    .onEnded { _ in
+                        onResizeEnd()
+                    }
+            )
     }
 
     private var opacitySymbol: String {
@@ -188,20 +249,38 @@ struct PiPContentView: View {
             return "circle.dotted"
         }
     }
+}
 
-    private func controlButton(
-        systemImage: String,
-        help: String,
-        action: @escaping () -> Void
-    ) -> some View {
+private struct PiPControlButton: View {
+    let systemImage: String
+    let help: String
+    var isDestructive: Bool = false
+    let action: () -> Void
+
+    @State private var isHovered = false
+
+    var body: some View {
         Button(action: action) {
             Image(systemName: systemImage)
                 .font(.system(size: 11, weight: .semibold))
                 .foregroundStyle(.white)
-                .frame(width: 24, height: 24)
+                .frame(width: 26, height: 26)
+                .background(
+                    Circle()
+                        .fill(
+                            isHovered
+                                ? (isDestructive ? Color.red.opacity(0.85) : Color.white.opacity(0.24))
+                                : (isDestructive ? Color.black.opacity(0.5) : Color.clear)
+                        )
+                )
                 .contentShape(Circle())
         }
         .buttonStyle(.plain)
         .help(help)
+        .onHover { hovering in
+            withAnimation(.easeOut(duration: 0.12)) {
+                isHovered = hovering
+            }
+        }
     }
 }

@@ -16,7 +16,12 @@ struct HighlightOverlayState: Equatable {
     var appIcon: NSImage?
 }
 
-/// Full-screen transparent overlay window that renders screenshot-style hover highlights.
+/// Hosting view that accepts first-click events immediately without requiring prior focus.
+final class FirstMouseHostingView<Content: View>: NSHostingView<Content> {
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+}
+
+/// Full-screen transparent overlay window that renders CleanShot-style spotlight hover highlights.
 final class HighlightOverlayWindow: NSWindow {
     let screenFrame: NSRect
     private let overlayModel = HighlightOverlayModel()
@@ -40,7 +45,7 @@ final class HighlightOverlayWindow: NSWindow {
         )
 
         level = NSWindow.Level(rawValue: NSWindow.Level.screenSaver.rawValue - 2)
-        collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]
+        collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .ignoresCycle]
         isOpaque = false
         backgroundColor = .clear
         hasShadow = false
@@ -48,10 +53,10 @@ final class HighlightOverlayWindow: NSWindow {
         acceptsMouseMovedEvents = true
         isReleasedWhenClosed = false
 
-        let hosting = NSHostingController(rootView: HighlightOverlayView(model: overlayModel))
-        hosting.view.wantsLayer = true
-        hosting.view.layer?.backgroundColor = NSColor.clear.cgColor
-        contentViewController = hosting
+        let hostingView = FirstMouseHostingView(rootView: HighlightOverlayView(model: overlayModel))
+        hostingView.wantsLayer = true
+        hostingView.layer?.backgroundColor = NSColor.clear.cgColor
+        contentView = hostingView
     }
 
     override var canBecomeKey: Bool { false }
@@ -76,47 +81,67 @@ private final class HighlightOverlayModel {
     var state = HighlightOverlayState()
 }
 
+private struct SpotlightCutoutShape: Shape {
+    let regions: [HighlightRegion]
+
+    func path(in rect: CGRect) -> Path {
+        var path = Path()
+        path.addRect(rect)
+        for region in regions {
+            path.addRoundedRect(
+                in: region.localRect,
+                cornerSize: CGSize(width: region.cornerRadius, height: region.cornerRadius),
+                style: .continuous
+            )
+        }
+        return path
+    }
+}
+
 private struct HighlightOverlayView: View {
     @Bindable var model: HighlightOverlayModel
 
     var body: some View {
         GeometryReader { geometry in
             ZStack(alignment: .topLeading) {
-                // Subtle dim layer so selection mode feels crisp and unmistakable.
-                Color.black.opacity(0.08)
+                // Spotlight dim: dims everything EXCEPT the hovered target(s) so the target pops out cleanly.
+                SpotlightCutoutShape(regions: model.state.regions)
+                    .fill(Color.black.opacity(model.state.regions.isEmpty ? 0.14 : 0.28), style: FillStyle(eoFill: true))
                     .ignoresSafeArea()
 
+                // Glowing border around each highlighted target
                 ForEach(Array(model.state.regions.enumerated()), id: \.offset) { _, region in
                     let rect = region.localRect
                     RoundedRectangle(cornerRadius: region.cornerRadius, style: .continuous)
-                        .fill(Color.accentColor.opacity(0.16))
+                        .fill(Color.accentColor.opacity(0.06))
                         .overlay(
                             RoundedRectangle(cornerRadius: region.cornerRadius, style: .continuous)
                                 .strokeBorder(Color.accentColor, lineWidth: 2.5)
                         )
                         .overlay(
                             RoundedRectangle(cornerRadius: max(region.cornerRadius - 1, 2), style: .continuous)
-                                .strokeBorder(Color.white.opacity(0.45), lineWidth: 1)
+                                .strokeBorder(Color.white.opacity(0.5), lineWidth: 0.75)
                                 .padding(2)
                         )
-                        .shadow(color: Color.accentColor.opacity(0.35), radius: 14)
+                        .shadow(color: Color.accentColor.opacity(0.42), radius: 16)
                         .frame(width: max(rect.width, 0), height: max(rect.height, 0))
                         .position(x: rect.midX, y: rect.midY)
                 }
 
+                // Crisp floating glass badge
                 if let center = model.state.primaryBadgeCenter, !model.state.title.isEmpty {
-                    let clampedX = min(max(center.x, 160), geometry.size.width - 160)
+                    let clampedX = min(max(center.x, 180), geometry.size.width - 180)
                     let clampedY = min(max(center.y, 70), geometry.size.height - 130)
 
-                    HStack(spacing: 10) {
+                    HStack(alignment: .center, spacing: 11) {
                         if let icon = model.state.appIcon {
                             Image(nsImage: icon)
                                 .resizable()
-                                .frame(width: 24, height: 24)
+                                .frame(width: 26, height: 26)
                         }
 
-                        VStack(alignment: .leading, spacing: 1) {
-                            HStack(spacing: 6) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            HStack(alignment: .center, spacing: 6) {
                                 Text(model.state.title)
                                     .font(.system(size: 13, weight: .semibold))
                                     .foregroundStyle(.white)
@@ -124,33 +149,42 @@ private struct HighlightOverlayView: View {
                                     .truncationMode(.tail)
 
                                 Text(model.state.modeLabel)
-                                    .font(.system(size: 10, weight: .semibold))
-                                    .foregroundStyle(.white.opacity(0.9))
+                                    .font(.system(size: 10, weight: .bold))
+                                    .foregroundStyle(.white)
                                     .padding(.horizontal, 6)
                                     .padding(.vertical, 2)
-                                    .background(Color.accentColor.opacity(0.85), in: Capsule())
+                                    .background(Color.accentColor, in: Capsule())
                             }
 
-                            Text("\(model.state.subtitle) · Click to pin")
-                                .font(.system(size: 11))
-                                .foregroundStyle(.white.opacity(0.75))
+                            Text("\(model.state.subtitle)  ·  Click to pin")
+                                .font(.system(size: 11, weight: .regular))
+                                .foregroundStyle(.white.opacity(0.74))
                                 .lineLimit(1)
                         }
                     }
                     .padding(.horizontal, 14)
                     .padding(.vertical, 10)
-                    .frame(maxWidth: 340)
-                    .background(.black.opacity(0.68), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-                    .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                    .frame(maxWidth: 360)
+                    .background(
+                        RoundedRectangle(cornerRadius: 14, style: .continuous)
+                            .fill(Color.black.opacity(0.72))
+                    )
                     .overlay(
                         RoundedRectangle(cornerRadius: 14, style: .continuous)
-                            .strokeBorder(Color.white.opacity(0.22), lineWidth: 1)
+                            .strokeBorder(
+                                LinearGradient(
+                                    colors: [Color.white.opacity(0.32), Color.white.opacity(0.1)],
+                                    startPoint: .top,
+                                    endPoint: .bottom
+                                ),
+                                lineWidth: 1
+                            )
                     )
-                    .shadow(color: .black.opacity(0.3), radius: 16, y: 6)
+                    .shadow(color: .black.opacity(0.38), radius: 18, y: 8)
                     .position(x: clampedX, y: clampedY)
                 }
             }
-            .animation(.easeOut(duration: 0.09), value: model.state.regions)
+            .animation(.spring(response: 0.16, dampingFraction: 0.86), value: model.state.regions)
         }
         .ignoresSafeArea()
     }
