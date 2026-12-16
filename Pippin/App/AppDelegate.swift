@@ -1,0 +1,128 @@
+import AppKit
+import SwiftUI
+
+@MainActor
+final class AppDelegate: NSObject, NSApplicationDelegate {
+    private var statusItem: NSStatusItem?
+    private var settingsWindowController: NSWindowController?
+
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        NSApp.setActivationPolicy(.accessory)
+
+        let settings = AppSettings.shared
+        settings.onShortcutChanged = { [weak self] shortcut in
+            self?.registerHotKey(shortcut)
+        }
+        settings.onMenuBarVisibilityChanged = { [weak self] visible in
+            self?.updateMenuBarItem(visible: visible)
+        }
+
+        registerHotKey(settings.shortcut)
+        updateMenuBarItem(visible: settings.showMenuBarIcon)
+
+        if !settings.hasCompletedOnboarding || !PermissionManager.shared.hasScreenRecordingPermission {
+            settings.hasCompletedOnboarding = true
+            showSettingsWindow()
+        }
+    }
+
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        showSettingsWindow()
+        return true
+    }
+
+    func registerHotKey(_ shortcut: HotKeyShortcut) {
+        HotKeyManager.shared.register(shortcut: shortcut) { [weak self] in
+            self?.togglePicker()
+        }
+    }
+
+    func togglePicker() {
+        // Connected in M3 when ScreenPickerCoordinator is wired up.
+        PermissionManager.shared.refresh()
+        if !PermissionManager.shared.hasScreenRecordingPermission {
+            showSettingsWindow()
+            return
+        }
+        AppState.shared.isPickerActive.toggle()
+    }
+
+    func showSettingsWindow() {
+        if let existing = settingsWindowController?.window {
+            existing.makeKeyAndOrderFront(nil)
+            NSApp.activate(ignoringOtherApps: true)
+            return
+        }
+
+        let contentView = SettingsView(
+            onStartPicker: { [weak self] in
+                self?.settingsWindowController?.window?.orderOut(nil)
+                self?.togglePicker()
+            },
+            onCloseAllPiP: {
+                AppState.shared.activePiPCount = 0
+            },
+            activePiPCount: AppState.shared.activePiPCount
+        )
+
+        let hostingController = NSHostingController(rootView: contentView)
+        let window = NSWindow(contentViewController: hostingController)
+        window.title = "Pippin Settings"
+        window.styleMask = [.titled, .closable]
+        window.isReleasedWhenClosed = false
+        window.center()
+
+        let controller = NSWindowController(window: window)
+        settingsWindowController = controller
+        controller.showWindow(nil)
+        NSApp.activate(ignoringOtherApps: true)
+    }
+
+    private func updateMenuBarItem(visible: Bool) {
+        if visible {
+            guard statusItem == nil else { return }
+            let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
+            if let button = item.button {
+                button.image = NSImage(systemSymbolName: "pip.fill", accessibilityDescription: "Pippin")
+                button.image?.isTemplate = true
+            }
+            item.menu = buildStatusMenu()
+            statusItem = item
+        } else {
+            if let item = statusItem {
+                NSStatusBar.system.removeStatusItem(item)
+                statusItem = nil
+            }
+        }
+    }
+
+    private func buildStatusMenu() -> NSMenu {
+        let menu = NSMenu()
+        let newItem = NSMenuItem(title: "New Picture-in-Picture", action: #selector(menuStartPicker), keyEquivalent: "")
+        newItem.target = self
+        menu.addItem(newItem)
+
+        menu.addItem(.separator())
+
+        let settingsItem = NSMenuItem(title: "Settings…", action: #selector(menuOpenSettings), keyEquivalent: ",")
+        settingsItem.target = self
+        menu.addItem(settingsItem)
+
+        let quitItem = NSMenuItem(title: "Quit Pippin", action: #selector(menuQuit), keyEquivalent: "q")
+        quitItem.target = self
+        menu.addItem(quitItem)
+        return menu
+    }
+
+    @objc private func menuStartPicker() {
+        togglePicker()
+    }
+
+    @objc private func menuOpenSettings() {
+        showSettingsWindow()
+    }
+
+    @objc private func menuQuit() {
+        NSApplication.shared.terminate(nil)
+    }
+}
