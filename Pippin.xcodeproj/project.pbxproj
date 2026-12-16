@@ -7,30 +7,44 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		0103B0E2051BE40E3E25A153 /* CaptureTarget.swift in Sources */ = {isa = PBXBuildFile; fileRef = E85E705A49C69928801963A6 /* CaptureTarget.swift */; };
 		03B875E31A057AD784F2BE81 /* ShortcutRecorderView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 968B23E12CF6F57D4BD90191 /* ShortcutRecorderView.swift */; };
+		18D42808C7298C5F48FB0D64 /* WindowActivationService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5F01F942EF36F704CE28BC55 /* WindowActivationService.swift */; };
 		19166369836A61E20E301F39 /* AppState.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1319F7E402660089A505A007 /* AppState.swift */; };
 		287455E5214356FD4B121D8A /* PippinApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8334109120434924E1D039DD /* PippinApp.swift */; };
 		37941D9FC813AE1CB1551FB5 /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8078A30851620EE49C6F75A1 /* SettingsView.swift */; };
+		645D845D097A3737607247DD /* PiPContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = BD4CF559CC30AD5ED9308FCF /* PiPContentView.swift */; };
 		67542AE0D604B2F13BDF901E /* PermissionManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = B9511122E3AEECE17BA09524 /* PermissionManager.swift */; };
 		7F7707BAE4CB921EC162392D /* AppSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = F0D4C94303637C936F51475A /* AppSettings.swift */; };
+		86D19BF00B7A7F6833A8EF1B /* VideoDisplayView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 10607F9320C5AFB767B2C762 /* VideoDisplayView.swift */; };
+		878E9FA27F06D2CECE76F2D7 /* PiPWindowManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = FD1234440E2F1A67E6EFBB62 /* PiPWindowManager.swift */; };
 		886CAA4A279830D61E1D8EB1 /* HotKeyShortcut.swift in Sources */ = {isa = PBXBuildFile; fileRef = 77C42623587114084A9405C1 /* HotKeyShortcut.swift */; };
+		972AAFB9616A8E5A64E4B962 /* PiPWindowController.swift in Sources */ = {isa = PBXBuildFile; fileRef = DC8A4F8152DBE76D3FD290C9 /* PiPWindowController.swift */; };
 		D1EC0627F3A38406657ED079 /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = F1F4750749AC07D007916E7F /* AppDelegate.swift */; };
 		D7F0546ED9D91379FD4A278E /* HotKeyManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 950417B56328BA560B41859C /* HotKeyManager.swift */; };
+		EA12CAAFA7624C1BBB07A1CB /* CaptureEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9FC32A605D57FAFE8530A65E /* CaptureEngine.swift */; };
 		EF49056156A0463DE2F916A5 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = DB6CE3D90F9732D493895C04 /* Assets.xcassets */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
+		10607F9320C5AFB767B2C762 /* VideoDisplayView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VideoDisplayView.swift; sourceTree = "<group>"; };
 		1319F7E402660089A505A007 /* AppState.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppState.swift; sourceTree = "<group>"; };
+		5F01F942EF36F704CE28BC55 /* WindowActivationService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WindowActivationService.swift; sourceTree = "<group>"; };
 		77C42623587114084A9405C1 /* HotKeyShortcut.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HotKeyShortcut.swift; sourceTree = "<group>"; };
 		8078A30851620EE49C6F75A1 /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
 		8334109120434924E1D039DD /* PippinApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PippinApp.swift; sourceTree = "<group>"; };
 		8C169E25B2E8DCD92FEF6F67 /* Pippin.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Pippin.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		950417B56328BA560B41859C /* HotKeyManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HotKeyManager.swift; sourceTree = "<group>"; };
 		968B23E12CF6F57D4BD90191 /* ShortcutRecorderView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShortcutRecorderView.swift; sourceTree = "<group>"; };
+		9FC32A605D57FAFE8530A65E /* CaptureEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CaptureEngine.swift; sourceTree = "<group>"; };
 		B9511122E3AEECE17BA09524 /* PermissionManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PermissionManager.swift; sourceTree = "<group>"; };
+		BD4CF559CC30AD5ED9308FCF /* PiPContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PiPContentView.swift; sourceTree = "<group>"; };
 		DB6CE3D90F9732D493895C04 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		DC8A4F8152DBE76D3FD290C9 /* PiPWindowController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PiPWindowController.swift; sourceTree = "<group>"; };
+		E85E705A49C69928801963A6 /* CaptureTarget.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CaptureTarget.swift; sourceTree = "<group>"; };
 		F0D4C94303637C936F51475A /* AppSettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppSettings.swift; sourceTree = "<group>"; };
 		F1F4750749AC07D007916E7F /* AppDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppDelegate.swift; sourceTree = "<group>"; };
+		FD1234440E2F1A67E6EFBB62 /* PiPWindowManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PiPWindowManager.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXGroup section */
@@ -58,6 +72,7 @@
 		34FC55A2009370BA9646FAB9 /* Features */ = {
 			isa = PBXGroup;
 			children = (
+				5FBE9D0CE5EE4EB89BBCD5D9 /* PiP */,
 				10253A87401BFEDC14BECE60 /* Settings */,
 			);
 			path = Features;
@@ -71,10 +86,22 @@
 			path = Resources;
 			sourceTree = "<group>";
 		};
+		5FBE9D0CE5EE4EB89BBCD5D9 /* PiP */ = {
+			isa = PBXGroup;
+			children = (
+				BD4CF559CC30AD5ED9308FCF /* PiPContentView.swift */,
+				DC8A4F8152DBE76D3FD290C9 /* PiPWindowController.swift */,
+				FD1234440E2F1A67E6EFBB62 /* PiPWindowManager.swift */,
+				10607F9320C5AFB767B2C762 /* VideoDisplayView.swift */,
+			);
+			path = PiP;
+			sourceTree = "<group>";
+		};
 		83E68BC54F64CC349BAB98FD /* Models */ = {
 			isa = PBXGroup;
 			children = (
 				F0D4C94303637C936F51475A /* AppSettings.swift */,
+				E85E705A49C69928801963A6 /* CaptureTarget.swift */,
 				77C42623587114084A9405C1 /* HotKeyShortcut.swift */,
 			);
 			path = Models;
@@ -93,8 +120,10 @@
 		A9C201AA9C502077E0D87D58 /* Services */ = {
 			isa = PBXGroup;
 			children = (
+				9FC32A605D57FAFE8530A65E /* CaptureEngine.swift */,
 				950417B56328BA560B41859C /* HotKeyManager.swift */,
 				B9511122E3AEECE17BA09524 /* PermissionManager.swift */,
+				5F01F942EF36F704CE28BC55 /* WindowActivationService.swift */,
 			);
 			path = Services;
 			sourceTree = "<group>";
@@ -188,12 +217,19 @@
 				D1EC0627F3A38406657ED079 /* AppDelegate.swift in Sources */,
 				7F7707BAE4CB921EC162392D /* AppSettings.swift in Sources */,
 				19166369836A61E20E301F39 /* AppState.swift in Sources */,
+				EA12CAAFA7624C1BBB07A1CB /* CaptureEngine.swift in Sources */,
+				0103B0E2051BE40E3E25A153 /* CaptureTarget.swift in Sources */,
 				D7F0546ED9D91379FD4A278E /* HotKeyManager.swift in Sources */,
 				886CAA4A279830D61E1D8EB1 /* HotKeyShortcut.swift in Sources */,
 				67542AE0D604B2F13BDF901E /* PermissionManager.swift in Sources */,
+				645D845D097A3737607247DD /* PiPContentView.swift in Sources */,
+				972AAFB9616A8E5A64E4B962 /* PiPWindowController.swift in Sources */,
+				878E9FA27F06D2CECE76F2D7 /* PiPWindowManager.swift in Sources */,
 				287455E5214356FD4B121D8A /* PippinApp.swift in Sources */,
 				37941D9FC813AE1CB1551FB5 /* SettingsView.swift in Sources */,
 				03B875E31A057AD784F2BE81 /* ShortcutRecorderView.swift in Sources */,
+				86D19BF00B7A7F6833A8EF1B /* VideoDisplayView.swift in Sources */,
+				18D42808C7298C5F48FB0D64 /* WindowActivationService.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

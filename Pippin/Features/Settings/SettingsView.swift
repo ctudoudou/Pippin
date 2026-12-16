@@ -3,9 +3,9 @@ import SwiftUI
 struct SettingsView: View {
     @Bindable var settings = AppSettings.shared
     @Bindable var permissions = PermissionManager.shared
+    @Bindable var appState = AppState.shared
     let onStartPicker: () -> Void
     let onCloseAllPiP: () -> Void
-    let activePiPCount: Int
 
     var body: some View {
         VStack(alignment: .leading, spacing: 20) {
@@ -198,8 +198,8 @@ struct SettingsView: View {
 
     private var footer: some View {
         HStack {
-            if activePiPCount > 0 {
-                Button("Close All PiP (\(activePiPCount))") {
+            if appState.activePiPCount > 0 {
+                Button("Close All PiP (\(appState.activePiPCount))") {
                     onCloseAllPiP()
                 }
                 .buttonStyle(.borderless)

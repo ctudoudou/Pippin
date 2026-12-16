@@ -60,9 +60,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 self?.togglePicker()
             },
             onCloseAllPiP: {
-                AppState.shared.activePiPCount = 0
-            },
-            activePiPCount: AppState.shared.activePiPCount
+                PiPWindowManager.shared.closeAll()
+            }
         )
 
         let hostingController = NSHostingController(rootView: contentView)
