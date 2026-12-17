@@ -14,7 +14,6 @@ final class PiPWindowController: NSWindowController, NSWindowDelegate {
     private let opacitySteps: [Double] = [1.0, 0.65, 0.35]
     private var opacityIndex: Int = 0
     private var snapWorkItem: DispatchWorkItem?
-    private var resizeAnchorFrame: NSRect?
     private let onClose: (UUID) -> Void
 
     init(target: CaptureTarget, initialOrigin: CGPoint, onClose: @escaping (UUID) -> Void) {
@@ -70,7 +69,7 @@ final class PiPWindowController: NSWindowController, NSWindowDelegate {
 
         Task { [weak self] in
             guard let self else { return }
-            await self.engine.start()
+            await self.engine.start(initialWindowPointSize: initialFrame.size)
             self.updateAspectRatioIfNeeded()
         }
     }
@@ -108,11 +107,8 @@ final class PiPWindowController: NSWindowController, NSWindowDelegate {
                 guard let self else { return }
                 self.onClose(self.id)
             },
-            onResizeDrag: { [weak self] translation in
-                self?.handleInteractiveResize(translation: translation)
-            },
-            onResizeEnd: { [weak self] in
-                self?.resizeAnchorFrame = nil
+            onResizeEnd: { [weak self] newSize in
+                self?.engine.updateCaptureSize(forWindowPointSize: newSize)
                 self?.scheduleEdgeSnap()
             }
         )
@@ -125,24 +121,6 @@ final class PiPWindowController: NSWindowController, NSWindowDelegate {
             hosting.view.layer?.backgroundColor = NSColor.clear.cgColor
             panel.contentViewController = hosting
         }
-    }
-
-    private func handleInteractiveResize(translation: CGSize) {
-        guard let panel = window else { return }
-        if resizeAnchorFrame == nil {
-            resizeAnchorFrame = panel.frame
-        }
-        guard let anchor = resizeAnchorFrame else { return }
-
-        let ratio = engine.contentAspectRatio
-        let proposedWidth = min(max(anchor.width + translation.width, panel.minSize.width), panel.maxSize.width)
-        let proposedHeight = min(max(round(proposedWidth / ratio), panel.minSize.height), panel.maxSize.height)
-        let finalWidth = round(proposedHeight * ratio)
-
-        // Keep top-left corner anchored while dragging bottom-right grip.
-        let newOriginY = anchor.maxY - proposedHeight
-        let newFrame = NSRect(x: anchor.minX, y: newOriginY, width: finalWidth, height: proposedHeight)
-        panel.setFrame(newFrame, display: true)
     }
 
     private func cycleOpacity() {
@@ -165,9 +143,15 @@ final class PiPWindowController: NSWindowController, NSWindowDelegate {
         panel.setFrame(frame, display: true, animate: true)
     }
 
-    // MARK: - NSWindowDelegate (Gentle Edge Snapping)
+    // MARK: - NSWindowDelegate
 
     func windowDidMove(_ notification: Notification) {
+        scheduleEdgeSnap()
+    }
+
+    func windowDidEndLiveResize(_ notification: Notification) {
+        guard let size = window?.frame.size else { return }
+        engine.updateCaptureSize(forWindowPointSize: size)
         scheduleEdgeSnap()
     }
 

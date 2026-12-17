@@ -12,6 +12,7 @@ final class ScreenPickerCoordinator {
     private var hudModel = PickerHUDModel()
     private var snapshot: ShareableContentSnapshot?
     private var hoveredTarget: CaptureTarget?
+    private var lastRenderedTargetKey: String?
 
     private var localKeyMonitor: Any?
     private var globalKeyMonitor: Any?
@@ -90,6 +91,7 @@ final class ScreenPickerCoordinator {
                 screen: activeScreen,
                 model: hudModel,
                 onModeChanged: { [weak self] _ in
+                    self?.lastRenderedTargetKey = nil
                     self?.updateHighlight(at: NSEvent.mouseLocation)
                 },
                 onSelectTarget: { [weak self] target in
@@ -157,14 +159,17 @@ final class ScreenPickerCoordinator {
             return true
         case kVK_ANSI_1 where !hudModel.showAllSpacesList:
             hudModel.mode = .window
+            lastRenderedTargetKey = nil
             updateHighlight(at: NSEvent.mouseLocation)
             return true
         case kVK_ANSI_2 where !hudModel.showAllSpacesList:
             hudModel.mode = .application
+            lastRenderedTargetKey = nil
             updateHighlight(at: NSEvent.mouseLocation)
             return true
         case kVK_ANSI_3 where !hudModel.showAllSpacesList:
             hudModel.mode = .display
+            lastRenderedTargetKey = nil
             updateHighlight(at: NSEvent.mouseLocation)
             return true
         default:
@@ -178,8 +183,11 @@ final class ScreenPickerCoordinator {
         // Do not highlight underneath the HUD capsule when cursor is inside it.
         if let hudFrame = hudController?.window?.frame, hudFrame.contains(appKitMouse) {
             updateCursor(overHUD: true)
-            clearAllHighlights()
-            hoveredTarget = nil
+            if lastRenderedTargetKey != nil {
+                clearAllHighlights()
+                hoveredTarget = nil
+                lastRenderedTargetKey = nil
+            }
             return
         }
         updateCursor(overHUD: false)
@@ -189,13 +197,17 @@ final class ScreenPickerCoordinator {
         switch hudModel.mode {
         case .window:
             if let hitWindow = snapshot.onScreenWindows.first(where: { $0.sourceFrame.contains(cgMouse) }) {
+                let key = "w:\(hitWindow.id)"
+                guard key != lastRenderedTargetKey else { return }
+                lastRenderedTargetKey = key
                 hoveredTarget = hitWindow
                 renderHighlight(
                     cgRects: [hitWindow.sourceFrame],
                     primaryCGRect: hitWindow.sourceFrame,
                     target: hitWindow
                 )
-            } else {
+            } else if lastRenderedTargetKey != nil {
+                lastRenderedTargetKey = nil
                 hoveredTarget = nil
                 clearAllHighlights()
             }
@@ -203,6 +215,9 @@ final class ScreenPickerCoordinator {
         case .application:
             if let hitWindow = snapshot.onScreenWindows.first(where: { $0.sourceFrame.contains(cgMouse) }),
                let pid = hitWindow.ownerPID {
+                let key = "a:\(pid)"
+                guard key != lastRenderedTargetKey else { return }
+                lastRenderedTargetKey = key
                 let appWindows = snapshot.onScreenWindows.filter { $0.ownerPID == pid }
                 let appTarget = snapshot.applications.first(where: { $0.ownerPID == pid }) ?? hitWindow
                 hoveredTarget = appTarget
@@ -211,20 +226,25 @@ final class ScreenPickerCoordinator {
                     primaryCGRect: hitWindow.sourceFrame,
                     target: appTarget
                 )
-            } else {
+            } else if lastRenderedTargetKey != nil {
+                lastRenderedTargetKey = nil
                 hoveredTarget = nil
                 clearAllHighlights()
             }
 
         case .display:
             if let hitDisplay = snapshot.displays.first(where: { $0.sourceFrame.contains(cgMouse) }) {
+                let key = "d:\(hitDisplay.id)"
+                guard key != lastRenderedTargetKey else { return }
+                lastRenderedTargetKey = key
                 hoveredTarget = hitDisplay
                 renderHighlight(
                     cgRects: [hitDisplay.sourceFrame.insetBy(dx: 6, dy: 6)],
                     primaryCGRect: hitDisplay.sourceFrame,
                     target: hitDisplay
                 )
-            } else {
+            } else if lastRenderedTargetKey != nil {
+                lastRenderedTargetKey = nil
                 hoveredTarget = nil
                 clearAllHighlights()
             }
@@ -327,6 +347,7 @@ final class ScreenPickerCoordinator {
 
         snapshot = nil
         hoveredTarget = nil
+        lastRenderedTargetKey = nil
         AppState.shared.isPickerActive = false
     }
 }

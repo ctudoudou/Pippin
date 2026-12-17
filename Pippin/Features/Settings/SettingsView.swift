@@ -1,328 +1,435 @@
+import AppKit
 import SwiftUI
+
+private enum SettingsTab: String, CaseIterable, Identifiable {
+    case general
+    case pip
+    case permissions
+
+    var id: String { rawValue }
+
+    @MainActor
+    var title: String {
+        switch self {
+        case .general: return L10n.shared.t(.tabGeneral)
+        case .pip: return L10n.shared.t(.tabPiP)
+        case .permissions: return L10n.shared.t(.tabPermissions)
+        }
+    }
+
+    var icon: String {
+        switch self {
+        case .general: return "gearshape.fill"
+        case .pip: return "pip.fill"
+        case .permissions: return "lock.shield.fill"
+        }
+    }
+
+    var iconColor: Color {
+        switch self {
+        case .general: return .gray
+        case .pip: return .blue
+        case .permissions: return .green
+        }
+    }
+}
 
 struct SettingsView: View {
     @Bindable var settings = AppSettings.shared
     @Bindable var permissions = PermissionManager.shared
     @Bindable var appState = AppState.shared
+    @Bindable var l10n = L10n.shared
+
     let onStartPicker: () -> Void
     let onCloseAllPiP: () -> Void
 
+    @State private var selectedTab: SettingsTab = .general
+
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            heroHeader
-                .padding(.horizontal, 22)
-                .padding(.top, 26)
-                .padding(.bottom, 18)
-
-            ScrollView {
-                VStack(alignment: .leading, spacing: 18) {
-                    sectionGroup(title: "Shortcut") {
-                        SettingRow(
-                            icon: "command",
-                            iconColor: .blue,
-                            title: "Activate Picker",
-                            subtitle: "Highlight any window, app, or display from anywhere"
-                        ) {
-                            ShortcutRecorderView(shortcut: $settings.shortcut)
-                        }
-                    }
-
-                    sectionGroup(title: "General") {
-                        SettingRow(
-                            icon: "menubar.rectangle",
-                            iconColor: .indigo,
-                            title: "Show Menu Bar Icon",
-                            subtitle: "Optional — Pippin runs invisibly by default"
-                        ) {
-                            Toggle("", isOn: $settings.showMenuBarIcon)
-                                .labelsHidden()
-                                .toggleStyle(.switch)
-                                .controlSize(.small)
-                        }
-
-                        rowDivider
-
-                        SettingRow(
-                            icon: "magnet.fill",
-                            iconColor: .teal,
-                            title: "Snap to Screen Edges",
-                            subtitle: "Gently dock PiP windows near corners & borders"
-                        ) {
-                            Toggle("", isOn: $settings.edgeSnapping)
-                                .labelsHidden()
-                                .toggleStyle(.switch)
-                                .controlSize(.small)
-                        }
-
-                        rowDivider
-
-                        SettingRow(
-                            icon: "gauge.with.dots.needle.67percent",
-                            iconColor: .purple,
-                            title: "Frame Rate",
-                            subtitle: "60 fps for video, 15–30 fps for ultra-low power"
-                        ) {
-                            Picker("", selection: $settings.targetFrameRate) {
-                                Text("15").tag(15)
-                                Text("30").tag(30)
-                                Text("60").tag(60)
-                            }
-                            .labelsHidden()
-                            .pickerStyle(.segmented)
-                            .frame(width: 126)
-                        }
-
-                        rowDivider
-
-                        SettingRow(
-                            icon: "power",
-                            iconColor: .orange,
-                            title: "Launch at Login",
-                            subtitle: "Start Pippin automatically when you sign in"
-                        ) {
-                            Toggle("", isOn: Binding(
-                                get: { settings.launchAtLogin },
-                                set: { settings.launchAtLogin = $0 }
-                            ))
-                            .labelsHidden()
-                            .toggleStyle(.switch)
-                            .controlSize(.small)
-                        }
-                    }
-
-                    sectionGroup(title: "Permissions") {
-                        SettingRow(
-                            icon: "record.circle",
-                            iconColor: permissions.hasScreenRecordingPermission ? .green : .orange,
-                            title: "Screen Recording",
-                            subtitle: permissions.hasScreenRecordingPermission
-                                ? "Granted — ready to capture"
-                                : "Required to capture windows and displays"
-                        ) {
-                            if permissions.hasScreenRecordingPermission {
-                                statusBadge(text: "Allowed", color: .green)
-                            } else {
-                                Button("Grant") {
-                                    permissions.requestScreenRecordingPermission()
-                                    permissions.openScreenRecordingSettings()
-                                }
-                                .buttonStyle(.borderedProminent)
-                                .controlSize(.small)
-                            }
-                        }
-
-                        rowDivider
-
-                        SettingRow(
-                            icon: "hand.raised.fill",
-                            iconColor: permissions.hasAccessibilityPermission ? .green : .gray,
-                            title: "Accessibility",
-                            subtitle: "Optional — raises the exact window on double-click"
-                        ) {
-                            if permissions.hasAccessibilityPermission {
-                                statusBadge(text: "Allowed", color: .green)
-                            } else {
-                                Button("Open") {
-                                    permissions.openAccessibilitySettings()
-                                }
-                                .buttonStyle(.bordered)
-                                .controlSize(.small)
-                            }
-                        }
-                    }
-                }
-                .padding(.horizontal, 22)
-                .padding(.bottom, 18)
-            }
+        HStack(spacing: 0) {
+            sidebar
+                .frame(width: 206)
 
             Divider()
                 .overlay(Color.primary.opacity(0.08))
 
-            footerBar
-                .padding(.horizontal, 22)
-                .padding(.vertical, 12)
+            detailPane
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
-        .frame(width: 472, height: 540)
-        .background(VisualEffectView(material: .underWindowBackground, blendingMode: .behindWindow))
+        .frame(width: 684, height: 468)
         .onAppear {
             permissions.refresh()
         }
     }
 
-    private var heroHeader: some View {
-        HStack(alignment: .center, spacing: 14) {
-            ZStack {
-                RoundedRectangle(cornerRadius: 13, style: .continuous)
-                    .fill(
-                        LinearGradient(
-                            colors: [
-                                Color(red: 0.22, green: 0.56, blue: 0.99),
-                                Color(red: 0.34, green: 0.30, blue: 0.92)
-                            ],
-                            startPoint: .topLeading,
-                            endPoint: .bottomTrailing
-                        )
-                    )
-                    .frame(width: 46, height: 46)
-                    .shadow(color: Color.accentColor.opacity(0.32), radius: 10, y: 4)
+    // MARK: - Left Native Sidebar (Inspired by Ice, Loop & macOS System Settings)
 
-                Image(systemName: "pip.fill")
-                    .font(.system(size: 20, weight: .semibold))
-                    .foregroundStyle(.white)
-            }
+    private var sidebar: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            // App identity header (below traffic lights)
+            HStack(spacing: 10) {
+                Image(nsImage: NSApp.applicationIconImage)
+                    .resizable()
+                    .interpolation(.high)
+                    .frame(width: 32, height: 32)
+                    .clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
 
-            VStack(alignment: .leading, spacing: 2) {
-                HStack(alignment: .firstTextBaseline, spacing: 6) {
+                VStack(alignment: .leading, spacing: 1) {
                     Text("Pippin")
-                        .font(.system(size: 18, weight: .bold))
-                    Text("v0.1")
-                        .font(.system(size: 11, weight: .medium, design: .rounded))
+                        .font(.system(size: 14, weight: .semibold))
+                    Text("v0.2")
+                        .font(.system(size: 11, design: .rounded))
                         .foregroundStyle(.secondary)
-                        .padding(.horizontal, 6)
-                        .padding(.vertical, 1)
-                        .background(Color.primary.opacity(0.06), in: Capsule())
                 }
-                Text("Floating Picture-in-Picture for macOS")
-                    .font(.system(size: 12))
-                    .foregroundStyle(.secondary)
             }
+            .padding(.horizontal, 16)
+            .padding(.top, 38)
+            .padding(.bottom, 18)
+
+            // Navigation items
+            VStack(spacing: 3) {
+                ForEach(SettingsTab.allCases) { tab in
+                    sidebarItem(tab)
+                }
+            }
+            .padding(.horizontal, 10)
 
             Spacer()
 
-            Button(action: onStartPicker) {
-                HStack(spacing: 5) {
-                    Image(systemName: "plus.viewfinder")
-                        .font(.system(size: 12, weight: .semibold))
-                    Text("New PiP")
-                        .font(.system(size: 12, weight: .semibold))
+            // Quick actions footer
+            VStack(spacing: 8) {
+                Button(action: onStartPicker) {
+                    HStack(spacing: 6) {
+                        Image(systemName: "viewfinder")
+                            .font(.system(size: 12, weight: .semibold))
+                        Text(l10n.t(.pickSourceAction))
+                            .font(.system(size: 12, weight: .medium))
+                        Spacer()
+                        Text(settings.shortcut.displayString)
+                            .font(.system(size: 10, weight: .semibold, design: .rounded))
+                            .foregroundStyle(.secondary)
+                    }
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 7)
+                    .background(
+                        RoundedRectangle(cornerRadius: 8, style: .continuous)
+                            .fill(Color.primary.opacity(0.06))
+                    )
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 8, style: .continuous)
+                            .strokeBorder(Color.primary.opacity(0.08), lineWidth: 0.75)
+                    )
+                }
+                .buttonStyle(.plain)
+
+                HStack {
+                    if appState.activePiPCount > 0 {
+                        Button("\(l10n.t(.closeAllPiP)) (\(appState.activePiPCount))") {
+                            onCloseAllPiP()
+                        }
+                        .buttonStyle(.plain)
+                        .font(.system(size: 11, weight: .medium))
+                        .foregroundStyle(.secondary)
+                    }
+                    Spacer()
+                    Button(l10n.t(.quitPippin)) {
+                        NSApplication.shared.terminate(nil)
+                    }
+                    .buttonStyle(.plain)
+                    .font(.system(size: 11, weight: .medium))
+                    .foregroundStyle(.secondary)
                 }
                 .padding(.horizontal, 4)
             }
-            .buttonStyle(.borderedProminent)
-            .controlSize(.regular)
+            .padding(.horizontal, 12)
+            .padding(.bottom, 14)
         }
+        .background(VisualEffectView(material: .sidebar, blendingMode: .behindWindow))
     }
 
-    private var footerBar: some View {
-        HStack(alignment: .center) {
-            if appState.activePiPCount > 0 {
-                Button {
-                    onCloseAllPiP()
+    private func sidebarItem(_ tab: SettingsTab) -> some View {
+        let isSelected = selectedTab == tab
+        return Button {
+            withAnimation(.easeOut(duration: 0.14)) {
+                selectedTab = tab
+            }
+        } label: {
+            HStack(spacing: 9) {
+                ZStack {
+                    RoundedRectangle(cornerRadius: 6, style: .continuous)
+                        .fill(tab.iconColor.gradient)
+                        .frame(width: 22, height: 22)
+                    Image(systemName: tab.icon)
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundStyle(.white)
+                }
+
+                Text(tab.title)
+                    .font(.system(size: 13, weight: isSelected ? .semibold : .regular))
+                    .foregroundStyle(isSelected ? Color.primary : Color.primary.opacity(0.82))
+
+                Spacer()
+
+                if tab == .permissions && !permissions.hasScreenRecordingPermission {
+                    Circle()
+                        .fill(.orange)
+                        .frame(width: 7, height: 7)
+                }
+            }
+            .padding(.horizontal, 9)
+            .padding(.vertical, 6)
+            .background(
+                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                    .fill(isSelected ? Color.accentColor.opacity(0.16) : Color.clear)
+            )
+            .contentShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+        }
+        .buttonStyle(.plain)
+    }
+
+    // MARK: - Right Detail Pane (Native macOS Grouped Form)
+
+    @ViewBuilder
+    private var detailPane: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text(selectedTab.title)
+                .font(.system(size: 19, weight: .semibold))
+                .padding(.horizontal, 24)
+                .padding(.top, 26)
+                .padding(.bottom, 6)
+
+            switch selectedTab {
+            case .general:
+                generalForm
+            case .pip:
+                pipForm
+            case .permissions:
+                permissionsForm
+            }
+        }
+        .background(Color(nsColor: .windowBackgroundColor))
+    }
+
+    private var generalForm: some View {
+        Form {
+            Section(l10n.t(.sectionShortcut)) {
+                LabeledContent {
+                    ShortcutRecorderView(shortcut: $settings.shortcut)
                 } label: {
-                    HStack(spacing: 5) {
-                        Circle()
-                            .fill(Color.accentColor)
-                            .frame(width: 6, height: 6)
-                        Text("Close All PiP (\(appState.activePiPCount))")
-                            .font(.system(size: 12, weight: .medium))
+                    Text(l10n.t(.activatePickerTitle))
+                    Text(l10n.t(.activatePickerSubtitle))
+                }
+            }
+
+            Section(l10n.t(.sectionInterface)) {
+                Picker(l10n.t(.languageTitle), selection: $l10n.language) {
+                    ForEach(AppLanguage.allCases) { lang in
+                        Text(lang.nativeLabel).tag(lang)
                     }
                 }
-                .buttonStyle(.plain)
-                .foregroundStyle(.secondary)
-            } else {
-                HStack(spacing: 6) {
-                    Text("Press")
-                        .foregroundStyle(.secondary)
-                    Text(settings.shortcut.displayString)
-                        .font(.system(size: 11, weight: .semibold, design: .rounded))
-                        .padding(.horizontal, 6)
-                        .padding(.vertical, 2)
-                        .background(Color.primary.opacity(0.08), in: RoundedRectangle(cornerRadius: 5, style: .continuous))
-                    Text("anytime")
-                        .foregroundStyle(.secondary)
+
+                Toggle(isOn: $settings.showMenuBarIcon) {
+                    Text(l10n.t(.showMenuBarTitle))
+                    Text(l10n.t(.showMenuBarSubtitle))
                 }
-                .font(.system(size: 12))
-            }
 
-            Spacer()
-
-            Button("Quit Pippin") {
-                NSApplication.shared.terminate(nil)
+                Toggle(isOn: Binding(
+                    get: { settings.launchAtLogin },
+                    set: { settings.launchAtLogin = $0 }
+                )) {
+                    Text(l10n.t(.launchAtLoginTitle))
+                    Text(l10n.t(.launchAtLoginSubtitle))
+                }
             }
-            .buttonStyle(.plain)
-            .font(.system(size: 12, weight: .medium))
-            .foregroundStyle(.red.opacity(0.9))
         }
+        .formStyle(.grouped)
+        .scrollContentBackground(.hidden)
     }
 
-    private func sectionGroup<Content: View>(
-        title: String,
-        @ViewBuilder content: () -> Content
-    ) -> some View {
-        VStack(alignment: .leading, spacing: 7) {
-            Text(title.uppercased())
-                .font(.system(size: 10.5, weight: .semibold))
-                .tracking(0.6)
-                .foregroundStyle(.secondary)
-                .padding(.leading, 4)
-
-            VStack(spacing: 0) {
-                content()
+    private var pipForm: some View {
+        Form {
+            Section {
+                pipVisualPreview
+                    .listRowInsets(EdgeInsets(top: 10, leading: 10, bottom: 10, trailing: 10))
             }
-            .background(
-                RoundedRectangle(cornerRadius: 12, style: .continuous)
-                    .fill(Color.primary.opacity(0.045))
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: 12, style: .continuous)
-                    .strokeBorder(Color.primary.opacity(0.08), lineWidth: 1)
-            )
+
+            Section(l10n.t(.sectionBehavior)) {
+                Toggle(isOn: $settings.edgeSnapping) {
+                    Text(l10n.t(.edgeSnappingTitle))
+                    Text(l10n.t(.edgeSnappingSubtitle))
+                }
+
+                LabeledContent {
+                    Picker("", selection: $settings.targetFrameRate) {
+                        Text("15 fps").tag(15)
+                        Text("30 fps").tag(30)
+                        Text("60 fps").tag(60)
+                    }
+                    .labelsHidden()
+                    .pickerStyle(.segmented)
+                    .frame(width: 186)
+                } label: {
+                    Text(l10n.t(.frameRateTitle))
+                    Text(l10n.t(.frameRateSubtitle))
+                }
+            }
         }
+        .formStyle(.grouped)
+        .scrollContentBackground(.hidden)
     }
 
-    private var rowDivider: some View {
-        Divider()
-            .overlay(Color.primary.opacity(0.07))
-            .padding(.leading, 54)
+    /// Miniature interactive desktop preview inspired by Loop & Alcove.
+    private var pipVisualPreview: some View {
+        ZStack {
+            // Subtle macOS wallpaper backdrop
+            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                .fill(
+                    LinearGradient(
+                        colors: [
+                            Color(red: 0.11, green: 0.15, blue: 0.28),
+                            Color(red: 0.18, green: 0.14, blue: 0.34),
+                            Color(red: 0.08, green: 0.19, blue: 0.28)
+                        ],
+                        startPoint: .topLeading,
+                        endPoint: .bottomTrailing
+                    )
+                )
+
+            // Faux background workspace window
+            RoundedRectangle(cornerRadius: 7, style: .continuous)
+                .fill(Color.white.opacity(0.08))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 7, style: .continuous)
+                        .strokeBorder(Color.white.opacity(0.12), lineWidth: 0.75)
+                )
+                .padding(.top, 14)
+                .padding(.bottom, 14)
+                .padding(.leading, 14)
+                .padding(.trailing, 86)
+
+            // Floating PiP miniature in corner
+            VStack {
+                Spacer()
+                HStack {
+                    Spacer()
+                    ZStack(alignment: .topLeading) {
+                        RoundedRectangle(cornerRadius: 8, style: .continuous)
+                            .fill(
+                                LinearGradient(
+                                    colors: [Color.accentColor.opacity(0.88), Color.indigo.opacity(0.9)],
+                                    startPoint: .topLeading,
+                                    endPoint: .bottomTrailing
+                                )
+                            )
+                            .overlay(
+                                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                                    .strokeBorder(Color.white.opacity(0.45), lineWidth: 1)
+                            )
+                            .shadow(color: .black.opacity(0.45), radius: 10, y: 4)
+
+                        VStack(alignment: .leading, spacing: 4) {
+                            HStack(spacing: 4) {
+                                Circle().fill(.white.opacity(0.9)).frame(width: 5, height: 5)
+                                Text("\(settings.targetFrameRate) fps")
+                                    .font(.system(size: 8.5, weight: .bold, design: .rounded))
+                                    .foregroundStyle(.white.opacity(0.92))
+                            }
+                            Spacer()
+                            RoundedRectangle(cornerRadius: 2).fill(.white.opacity(0.35)).frame(width: 56, height: 4)
+                            RoundedRectangle(cornerRadius: 2).fill(.white.opacity(0.22)).frame(width: 38, height: 4)
+                        }
+                        .padding(8)
+                    }
+                    .frame(width: 112, height: 68)
+                    .padding(settings.edgeSnapping ? 10 : 18)
+                    .animation(.spring(response: 0.26, dampingFraction: 0.8), value: settings.edgeSnapping)
+                }
+            }
+
+            // Bottom-left caption
+            VStack {
+                Spacer()
+                HStack {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(l10n.t(.previewTitle))
+                            .font(.system(size: 11.5, weight: .semibold))
+                            .foregroundStyle(.white)
+                        Text(l10n.t(.previewSubtitle))
+                            .font(.system(size: 10.5))
+                            .foregroundStyle(.white.opacity(0.7))
+                    }
+                    Spacer()
+                }
+                .padding(.horizontal, 16)
+                .padding(.bottom, 12)
+            }
+        }
+        .frame(height: 122)
     }
 
-    private func statusBadge(text: String, color: Color) -> some View {
+    private var permissionsForm: some View {
+        Form {
+            Section {
+                LabeledContent {
+                    if permissions.hasScreenRecordingPermission {
+                        permissionBadge(text: l10n.t(.statusAllowed))
+                    } else {
+                        Button(l10n.t(.buttonGrant)) {
+                            permissions.requestScreenRecordingPermission()
+                            permissions.openScreenRecordingSettings()
+                        }
+                        .buttonStyle(.borderedProminent)
+                        .controlSize(.small)
+                    }
+                } label: {
+                    Text(l10n.t(.screenRecordingTitle))
+                    Text(permissions.hasScreenRecordingPermission
+                         ? l10n.t(.screenRecordingGranted)
+                         : l10n.t(.screenRecordingNeeded))
+                }
+
+                LabeledContent {
+                    if permissions.hasAccessibilityPermission {
+                        permissionBadge(text: l10n.t(.statusAllowed))
+                    } else {
+                        Button(l10n.t(.buttonOpenSettings)) {
+                            permissions.openAccessibilitySettings()
+                        }
+                        .controlSize(.small)
+                    }
+                } label: {
+                    Text(l10n.t(.accessibilityTitle))
+                    Text(l10n.t(.accessibilitySubtitle))
+                }
+            }
+
+            Section(l10n.t(.safariNoticeTitle)) {
+                HStack(alignment: .top, spacing: 10) {
+                    Image(systemName: "info.circle.fill")
+                        .foregroundStyle(.blue)
+                        .padding(.top, 1)
+                    Text(l10n.t(.safariNoticeBody))
+                        .font(.system(size: 12))
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .padding(.vertical, 2)
+            }
+        }
+        .formStyle(.grouped)
+        .scrollContentBackground(.hidden)
+    }
+
+    private func permissionBadge(text: String) -> some View {
         HStack(spacing: 4) {
-            Image(systemName: "checkmark")
-                .font(.system(size: 9, weight: .bold))
+            Image(systemName: "checkmark.circle.fill")
+                .font(.system(size: 11))
             Text(text)
-                .font(.system(size: 11, weight: .semibold))
+                .font(.system(size: 11.5, weight: .medium))
         }
-        .foregroundStyle(color)
+        .foregroundStyle(.green)
         .padding(.horizontal, 8)
         .padding(.vertical, 3)
-        .background(color.opacity(0.14), in: Capsule())
-    }
-}
-
-private struct SettingRow<Control: View>: View {
-    let icon: String
-    let iconColor: Color
-    let title: String
-    let subtitle: String
-    @ViewBuilder let control: () -> Control
-
-    var body: some View {
-        HStack(alignment: .center, spacing: 12) {
-            ZStack {
-                RoundedRectangle(cornerRadius: 7, style: .continuous)
-                    .fill(iconColor.opacity(0.15))
-                    .frame(width: 28, height: 28)
-                Image(systemName: icon)
-                    .font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(iconColor)
-            }
-
-            VStack(alignment: .leading, spacing: 1.5) {
-                Text(title)
-                    .font(.system(size: 13, weight: .medium))
-                    .foregroundStyle(.primary)
-                Text(subtitle)
-                    .font(.system(size: 11))
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
-            }
-
-            Spacer(minLength: 12)
-
-            control()
-        }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 10)
+        .background(Color.green.opacity(0.12), in: Capsule())
     }
 }

@@ -9,11 +9,12 @@ enum CaptureMode: String, CaseIterable, Identifiable, Sendable {
 
     var id: String { rawValue }
 
+    @MainActor
     var label: String {
         switch self {
-        case .window: return "Window"
-        case .application: return "App"
-        case .display: return "Display"
+        case .window: return L10n.shared.t(.modeWindow)
+        case .application: return L10n.shared.t(.modeApp)
+        case .display: return L10n.shared.t(.modeDisplay)
         }
     }
 
@@ -78,12 +79,13 @@ struct CaptureTarget: Identifiable, Sendable, Equatable {
         }
     }
 
+    @MainActor
     var subtitle: String {
         switch kind {
         case let .window(_, _, appName, _, _, _):
             return appName
         case .application:
-            return "Application"
+            return L10n.shared.t(.applicationSubtitle)
         case let .display(_, _, frame):
             return "\(Int(frame.width)) × \(Int(frame.height))"
         }

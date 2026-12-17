@@ -101,22 +101,23 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func buildStatusMenu() -> NSMenu {
+        let l10n = L10n.shared
         let menu = NSMenu()
-        let newItem = NSMenuItem(title: "New Picture-in-Picture", action: #selector(menuStartPicker), keyEquivalent: "")
+        let newItem = NSMenuItem(title: l10n.t(.menuPickSource), action: #selector(menuStartPicker), keyEquivalent: "")
         newItem.target = self
         menu.addItem(newItem)
 
-        let closeAllItem = NSMenuItem(title: "Close All PiP Windows", action: #selector(menuCloseAllPiP), keyEquivalent: "")
+        let closeAllItem = NSMenuItem(title: l10n.t(.menuCloseAll), action: #selector(menuCloseAllPiP), keyEquivalent: "")
         closeAllItem.target = self
         menu.addItem(closeAllItem)
 
         menu.addItem(.separator())
 
-        let settingsItem = NSMenuItem(title: "Settings…", action: #selector(menuOpenSettings), keyEquivalent: ",")
+        let settingsItem = NSMenuItem(title: l10n.t(.menuSettings), action: #selector(menuOpenSettings), keyEquivalent: ",")
         settingsItem.target = self
         menu.addItem(settingsItem)
 
-        let quitItem = NSMenuItem(title: "Quit Pippin", action: #selector(menuQuit), keyEquivalent: "q")
+        let quitItem = NSMenuItem(title: l10n.t(.menuQuit), action: #selector(menuQuit), keyEquivalent: "q")
         quitItem.target = self
         menu.addItem(quitItem)
         return menu

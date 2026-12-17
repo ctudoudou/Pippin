@@ -16,6 +16,7 @@
 		569CEDFFF60A3926F0A5C410 /* PickerHUDWindow.swift in Sources */ = {isa = PBXBuildFile; fileRef = C4A540B263C00F3AC34EFB6E /* PickerHUDWindow.swift */; };
 		645D845D097A3737607247DD /* PiPContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = BD4CF559CC30AD5ED9308FCF /* PiPContentView.swift */; };
 		67542AE0D604B2F13BDF901E /* PermissionManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = B9511122E3AEECE17BA09524 /* PermissionManager.swift */; };
+		67F284C7448B239FAC6F4824 /* L10n.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1D31252CC7575F10A70E447F /* L10n.swift */; };
 		6847A6DE705589961ED7CE7B /* VisualEffectView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C6B1A3D9A6D4E6E1BC6B8895 /* VisualEffectView.swift */; };
 		75ED3CD42D9B6436A76C3435 /* AllWindowsPanelView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 62BAA21D7016230AB7E8AFA6 /* AllWindowsPanelView.swift */; };
 		7F7707BAE4CB921EC162392D /* AppSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = F0D4C94303637C936F51475A /* AppSettings.swift */; };
@@ -36,6 +37,7 @@
 		0A4F152C0F8299060A9453EF /* ShareableContentProvider.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShareableContentProvider.swift; sourceTree = "<group>"; };
 		10607F9320C5AFB767B2C762 /* VideoDisplayView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VideoDisplayView.swift; sourceTree = "<group>"; };
 		1319F7E402660089A505A007 /* AppState.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppState.swift; sourceTree = "<group>"; };
+		1D31252CC7575F10A70E447F /* L10n.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = L10n.swift; sourceTree = "<group>"; };
 		5F01F942EF36F704CE28BC55 /* WindowActivationService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WindowActivationService.swift; sourceTree = "<group>"; };
 		62BAA21D7016230AB7E8AFA6 /* AllWindowsPanelView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AllWindowsPanelView.swift; sourceTree = "<group>"; };
 		77C42623587114084A9405C1 /* HotKeyShortcut.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HotKeyShortcut.swift; sourceTree = "<group>"; };
@@ -155,6 +157,7 @@
 			children = (
 				9FC32A605D57FAFE8530A65E /* CaptureEngine.swift */,
 				950417B56328BA560B41859C /* HotKeyManager.swift */,
+				1D31252CC7575F10A70E447F /* L10n.swift */,
 				B9511122E3AEECE17BA09524 /* PermissionManager.swift */,
 				0A4F152C0F8299060A9453EF /* ShareableContentProvider.swift */,
 				5F01F942EF36F704CE28BC55 /* WindowActivationService.swift */,
@@ -257,6 +260,7 @@
 				9254FF79FB5E51154E6F0430 /* HighlightOverlayWindow.swift in Sources */,
 				D7F0546ED9D91379FD4A278E /* HotKeyManager.swift in Sources */,
 				886CAA4A279830D61E1D8EB1 /* HotKeyShortcut.swift in Sources */,
+				67F284C7448B239FAC6F4824 /* L10n.swift in Sources */,
 				67542AE0D604B2F13BDF901E /* PermissionManager.swift in Sources */,
 				645D845D097A3737607247DD /* PiPContentView.swift in Sources */,
 				972AAFB9616A8E5A64E4B962 /* PiPWindowController.swift in Sources */,
@@ -326,7 +330,7 @@
 				CODE_SIGN_IDENTITY = "-";
 				CODE_SIGN_STYLE = Automatic;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 1;
+				CURRENT_PROJECT_VERSION = 2;
 				DEBUG_INFORMATION_FORMAT = dwarf;
 				ENABLE_HARDENED_RUNTIME = YES;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
@@ -346,7 +350,7 @@
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
 				MACOSX_DEPLOYMENT_TARGET = 15.0;
-				MARKETING_VERSION = 0.1.0;
+				MARKETING_VERSION = 0.2.0;
 				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
 				MTL_FAST_MATH = YES;
 				ONLY_ACTIVE_ARCH = YES;
@@ -394,7 +398,7 @@
 				CODE_SIGN_IDENTITY = "-";
 				CODE_SIGN_STYLE = Automatic;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 1;
+				CURRENT_PROJECT_VERSION = 2;
 				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
 				ENABLE_HARDENED_RUNTIME = YES;
 				ENABLE_NS_ASSERTIONS = NO;
@@ -408,7 +412,7 @@
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
 				MACOSX_DEPLOYMENT_TARGET = 15.0;
-				MARKETING_VERSION = 0.1.0;
+				MARKETING_VERSION = 0.2.0;
 				MTL_ENABLE_DEBUG_INFO = NO;
 				MTL_FAST_MATH = YES;
 				PRODUCT_NAME = "$(TARGET_NAME)";

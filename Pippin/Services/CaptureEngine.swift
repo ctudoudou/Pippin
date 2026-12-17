@@ -1,7 +1,10 @@
-import AVFoundation
+import AppKit
 import CoreMedia
+import CoreVideo
 import Foundation
+import IOSurface
 import Observation
+import QuartzCore
 import ScreenCaptureKit
 
 enum CaptureStatus: Equatable, Sendable {
@@ -12,64 +15,71 @@ enum CaptureStatus: Equatable, Sendable {
     case error(String)
 }
 
-/// Manages a single ScreenCaptureKit capture stream feeding an `AVSampleBufferDisplayLayer`.
+/// High-efficiency ScreenCaptureKit stream feeding a zero-copy `CALayer` (`IOSurface`).
+/// Adapts capture resolution to the PiP window size and guards against Safari inactive-Space black frames.
 @MainActor
 @Observable
 final class CaptureEngine {
     let target: CaptureTarget
     private(set) var status: CaptureStatus = .starting
     private(set) var isPaused: Bool = false
+    private(set) var isVideoSuspendedOnInactiveSpace: Bool = false
     private(set) var contentAspectRatio: CGFloat
 
     @ObservationIgnored private var stream: SCStream?
     @ObservationIgnored private var outputHandler: StreamOutputHandler?
     @ObservationIgnored private var terminationObserver: NSObjectProtocol?
+    @ObservationIgnored private var currentSourcePointSize: CGSize = .zero
+    @ObservationIgnored private var currentStreamConfig: SCStreamConfiguration?
+    @ObservationIgnored private var resizeConfigTask: Task<Void, Never>?
+    @ObservationIgnored private weak var targetLayer: CALayer?
+
     @ObservationIgnored private let sampleQueue = DispatchQueue(
         label: "com.ctudoudou.Pippin.capture",
         qos: .userInteractive
     )
-    @ObservationIgnored private weak var sampleBufferRenderer: AVSampleBufferVideoRenderer?
 
     init(target: CaptureTarget) {
         self.target = target
         self.contentAspectRatio = target.aspectRatio
     }
 
-    func attach(displayLayer: AVSampleBufferDisplayLayer) {
-        let renderer = displayLayer.sampleBufferRenderer
-        self.sampleBufferRenderer = renderer
-        outputHandler?.setRenderer(renderer)
+    func attach(layer: CALayer) {
+        self.targetLayer = layer
+        outputHandler?.setTargetLayer(layer)
     }
 
-    func start() async {
+    func start(initialWindowPointSize: CGSize) async {
         status = .starting
+        isVideoSuspendedOnInactiveSpace = false
 
         do {
             let shareable = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: false)
-            let (filter, pixelSize) = try makeFilterAndSize(from: shareable)
+            let (filter, sourcePointSize) = try makeFilterAndSourceSize(from: shareable)
+            self.currentSourcePointSize = sourcePointSize
 
-            if pixelSize.width > 0 && pixelSize.height > 0 {
-                contentAspectRatio = min(max(pixelSize.width / pixelSize.height, 0.4), 3.2)
+            if sourcePointSize.width > 10 && sourcePointSize.height > 10 {
+                contentAspectRatio = min(max(sourcePointSize.width / sourcePointSize.height, 0.4), 3.2)
             }
 
-            let config = SCStreamConfiguration()
-            config.width = max(Int(pixelSize.width), 320)
-            config.height = max(Int(pixelSize.height), 180)
-            let fps = max(AppSettings.shared.targetFrameRate, 15)
-            config.minimumFrameInterval = CMTime(value: 1, timescale: CMTimeScale(fps))
-            config.queueDepth = 3
-            config.showsCursor = true
-            config.capturesAudio = false
-            config.pixelFormat = kCVPixelFormatType_32BGRA
-            config.scalesToFit = true
+            let config = makeStreamConfiguration(forWindowPointSize: initialWindowPointSize)
+            self.currentStreamConfig = config
 
             let handler = StreamOutputHandler(
-                renderer: sampleBufferRenderer,
+                targetLayer: targetLayer,
                 onFirstFrame: { [weak self] in
                     Task { @MainActor [weak self] in
                         guard let self else { return }
                         if !self.isPaused {
                             self.status = .running
+                        }
+                    }
+                },
+                onBlackFrameStateChanged: { [weak self] isSuspended in
+                    Task { @MainActor [weak self] in
+                        guard let self else { return }
+                        if self.isVideoSuspendedOnInactiveSpace != isSuspended {
+                            self.isVideoSuspendedOnInactiveSpace = isSuspended
                         }
                     }
                 },
@@ -95,6 +105,25 @@ final class CaptureEngine {
         }
     }
 
+    /// Dynamically adapts ScreenCaptureKit output resolution to match the PiP window's Retina size,
+    /// avoiding unnecessary GPU/VRAM bandwidth when the PiP is small while staying razor-sharp when enlarged.
+    func updateCaptureSize(forWindowPointSize pointSize: CGSize) {
+        guard stream != nil, pointSize.width >= 100, pointSize.height >= 60 else { return }
+        resizeConfigTask?.cancel()
+        resizeConfigTask = Task { [weak self] in
+            try? await Task.sleep(nanoseconds: 220_000_000)
+            guard !Task.isCancelled, let self, let stream = self.stream else { return }
+            let updated = self.makeStreamConfiguration(forWindowPointSize: pointSize)
+            if let current = self.currentStreamConfig,
+               abs(current.width - updated.width) < 48,
+               abs(current.height - updated.height) < 48 {
+                return
+            }
+            self.currentStreamConfig = updated
+            try? await stream.updateConfiguration(updated)
+        }
+    }
+
     func togglePause() {
         isPaused.toggle()
         outputHandler?.setPaused(isPaused)
@@ -106,6 +135,9 @@ final class CaptureEngine {
     }
 
     func stop() {
+        resizeConfigTask?.cancel()
+        resizeConfigTask = nil
+
         if let observer = terminationObserver {
             NSWorkspace.shared.notificationCenter.removeObserver(observer)
             terminationObserver = nil
@@ -113,7 +145,7 @@ final class CaptureEngine {
 
         let currentStream = stream
         stream = nil
-        outputHandler?.setRenderer(nil)
+        outputHandler?.setTargetLayer(nil)
         outputHandler = nil
 
         if let currentStream {
@@ -121,6 +153,57 @@ final class CaptureEngine {
                 try? await currentStream.stopCapture()
             }
         }
+    }
+
+    private func makeStreamConfiguration(forWindowPointSize windowPointSize: CGSize) -> SCStreamConfiguration {
+        let scale = NSScreen.main?.backingScaleFactor ?? 2.0
+        let pixelSize = adaptivePixelSize(windowPointSize: windowPointSize, sourcePointSize: currentSourcePointSize, scale: scale)
+
+        let config = SCStreamConfiguration()
+        config.width = Int(pixelSize.width)
+        config.height = Int(pixelSize.height)
+        let fps = max(AppSettings.shared.targetFrameRate, 15)
+        config.minimumFrameInterval = CMTime(value: 1, timescale: CMTimeScale(fps))
+        config.queueDepth = 2
+        config.showsCursor = true
+        config.capturesAudio = false
+        config.pixelFormat = kCVPixelFormatType_32BGRA
+        config.scalesToFit = true
+        config.shouldBeOpaque = true
+        if target.mode != .display {
+            config.ignoreShadowsSingleWindow = true
+        }
+        return config
+    }
+
+    private func adaptivePixelSize(
+        windowPointSize: CGSize,
+        sourcePointSize: CGSize,
+        scale: CGFloat
+    ) -> CGSize {
+        let desiredW = max(windowPointSize.width * scale, 480)
+        let desiredH = max(windowPointSize.height * scale, 270)
+
+        let sourceW = sourcePointSize.width > 10 ? sourcePointSize.width * scale : desiredW
+        let sourceH = sourcePointSize.height > 10 ? sourcePointSize.height * scale : desiredH
+
+        // Never upscale beyond native source resolution, and cap at 2560px longest side.
+        var w = min(desiredW, sourceW)
+        var h = min(desiredH, sourceH)
+        let maxDim: CGFloat = 2560
+        let longest = max(w, h)
+        if longest > maxDim && longest > 0 {
+            let factor = maxDim / longest
+            w *= factor
+            h *= factor
+        }
+
+        // Preserve source aspect ratio cleanly with even pixel dimensions.
+        let ratio = contentAspectRatio
+        h = round(w / ratio)
+        let evenW = max(Int(w) & ~1, 320)
+        let evenH = max(Int(h) & ~1, 180)
+        return CGSize(width: evenW, height: evenH)
     }
 
     private func installAppTerminationObserverIfNeeded() {
@@ -136,17 +219,15 @@ final class CaptureEngine {
             }
             Task { @MainActor [weak self] in
                 guard let self else { return }
-                let appName = app.localizedName ?? self.target.subtitle
-                self.status = .sourceUnavailable("\(appName) was closed.")
+                self.status = .sourceUnavailable(L10n.shared.t(.appClosedMessage))
                 self.stop()
             }
         }
     }
 
-    private func makeFilterAndSize(from content: SCShareableContent) throws -> (SCContentFilter, CGSize) {
+    private func makeFilterAndSourceSize(from content: SCShareableContent) throws -> (SCContentFilter, CGSize) {
         let ownPID = ProcessInfo.processInfo.processIdentifier
         let ownApp = content.applications.filter { $0.processID == ownPID }
-        let scale = NSScreen.main?.backingScaleFactor ?? 2.0
 
         switch target.kind {
         case let .window(windowID, _, _, _, _, fallbackFrame):
@@ -154,31 +235,29 @@ final class CaptureEngine {
                 throw NSError(
                     domain: "Pippin.Capture",
                     code: 404,
-                    userInfo: [NSLocalizedDescriptionKey: "The selected window is no longer available."]
+                    userInfo: [NSLocalizedDescriptionKey: L10n.shared.t(.appClosedMessage)]
                 )
             }
             let filter = SCContentFilter(desktopIndependentWindow: scWindow)
-            let frame = scWindow.frame.width > 10 ? scWindow.frame : fallbackFrame
-            return (filter, cappedPixelSize(for: frame.size, scale: scale))
+            let size = scWindow.frame.width > 10 ? scWindow.frame.size : fallbackFrame.size
+            return (filter, size)
 
         case let .application(pid, _, _, displayID, fallbackFrame):
-            // Prefer desktop-independent window capture for the app's primary window so it stays
-            // live even when the user switches to another Space or full-screen desktop.
             let appWindows = content.windows
                 .filter { $0.owningApplication?.processID == pid && $0.windowLayer == 0 && $0.frame.width >= 80 && $0.frame.height >= 60 }
                 .sorted { ($0.frame.width * $0.frame.height) > ($1.frame.width * $1.frame.height) }
 
             if let primaryWindow = appWindows.first {
                 let filter = SCContentFilter(desktopIndependentWindow: primaryWindow)
-                let frame = primaryWindow.frame.width > 10 ? primaryWindow.frame : fallbackFrame
-                return (filter, cappedPixelSize(for: frame.size, scale: scale))
+                let size = primaryWindow.frame.width > 10 ? primaryWindow.frame.size : fallbackFrame.size
+                return (filter, size)
             }
 
             guard let scApp = content.applications.first(where: { $0.processID == pid }) else {
                 throw NSError(
                     domain: "Pippin.Capture",
                     code: 404,
-                    userInfo: [NSLocalizedDescriptionKey: "The selected application is no longer running."]
+                    userInfo: [NSLocalizedDescriptionKey: L10n.shared.t(.appClosedMessage)]
                 )
             }
             let scDisplay = content.displays.first(where: { $0.displayID == displayID }) ?? content.displays.first
@@ -189,15 +268,9 @@ final class CaptureEngine {
                     userInfo: [NSLocalizedDescriptionKey: "No active display found."]
                 )
             }
-            let filter = SCContentFilter(
-                display: scDisplay,
-                including: [scApp],
-                exceptingWindows: []
-            )
-            let baseSize = fallbackFrame.width > 10
-                ? fallbackFrame.size
-                : CGSize(width: scDisplay.width, height: scDisplay.height)
-            return (filter, cappedPixelSize(for: baseSize, scale: scale))
+            let filter = SCContentFilter(display: scDisplay, including: [scApp], exceptingWindows: [])
+            let size = fallbackFrame.width > 10 ? fallbackFrame.size : CGSize(width: scDisplay.width, height: scDisplay.height)
+            return (filter, size)
 
         case let .display(displayID, _, _):
             let scDisplay = content.displays.first(where: { $0.displayID == displayID }) ?? content.displays.first
@@ -208,56 +281,40 @@ final class CaptureEngine {
                     userInfo: [NSLocalizedDescriptionKey: "The selected display is unavailable."]
                 )
             }
-            let filter = SCContentFilter(
-                display: scDisplay,
-                excludingApplications: ownApp,
-                exceptingWindows: []
-            )
-            let baseSize = CGSize(width: scDisplay.width, height: scDisplay.height)
-            return (filter, cappedPixelSize(for: baseSize, scale: scale))
+            let filter = SCContentFilter(display: scDisplay, excludingApplications: ownApp, exceptingWindows: [])
+            return (filter, CGSize(width: scDisplay.width, height: scDisplay.height))
         }
-    }
-
-    private func cappedPixelSize(for points: CGSize, scale: CGFloat) -> CGSize {
-        let maxDimension: CGFloat = 2560
-        var width = points.width * scale
-        var height = points.height * scale
-        let longest = max(width, height)
-        if longest > maxDimension && longest > 0 {
-            let ratio = maxDimension / longest
-            width *= ratio
-            height *= ratio
-        }
-        // Ensure even dimensions for hardware video pipelines.
-        let evenW = max(Int(width) & ~1, 2)
-        let evenH = max(Int(height) & ~1, 2)
-        return CGSize(width: evenW, height: evenH)
     }
 }
 
 private final class StreamOutputHandler: NSObject, SCStreamOutput, SCStreamDelegate, @unchecked Sendable {
     private let lock = NSLock()
-    private weak var renderer: AVSampleBufferVideoRenderer?
+    private weak var targetLayer: CALayer?
     private var isPaused: Bool = false
     private var hasDeliveredFirstFrame: Bool = false
+    private var hasNonBlackFrame: Bool = false
+    private var isCurrentlyBlackSuspended: Bool = false
 
     private let onFirstFrame: @Sendable () -> Void
+    private let onBlackFrameStateChanged: @Sendable (Bool) -> Void
     private let onStreamStopped: @Sendable (String) -> Void
 
     init(
-        renderer: AVSampleBufferVideoRenderer?,
+        targetLayer: CALayer?,
         onFirstFrame: @escaping @Sendable () -> Void,
+        onBlackFrameStateChanged: @escaping @Sendable (Bool) -> Void,
         onStreamStopped: @escaping @Sendable (String) -> Void
     ) {
-        self.renderer = renderer
+        self.targetLayer = targetLayer
         self.onFirstFrame = onFirstFrame
+        self.onBlackFrameStateChanged = onBlackFrameStateChanged
         self.onStreamStopped = onStreamStopped
         super.init()
     }
 
-    func setRenderer(_ renderer: AVSampleBufferVideoRenderer?) {
+    func setTargetLayer(_ layer: CALayer?) {
         lock.lock()
-        self.renderer = renderer
+        self.targetLayer = layer
         lock.unlock()
     }
 
@@ -274,7 +331,6 @@ private final class StreamOutputHandler: NSObject, SCStreamOutput, SCStreamDeleg
     ) {
         guard outputType == .screen, sampleBuffer.isValid else { return }
 
-        // Only enqueue complete frames so blank/idle notifications don't clear the view.
         if let attachments = CMSampleBufferGetSampleAttachmentsArray(sampleBuffer, createIfNecessary: false) as? [[SCStreamFrameInfo: Any]],
            let statusRaw = attachments.first?[.status] as? Int,
            let frameStatus = SCFrameStatus(rawValue: statusRaw),
@@ -282,26 +338,100 @@ private final class StreamOutputHandler: NSObject, SCStreamOutput, SCStreamDeleg
             return
         }
 
+        guard let pixelBuffer = CMSampleBufferGetImageBuffer(sampleBuffer),
+              let surfaceRef = CVPixelBufferGetIOSurface(pixelBuffer) else {
+            return
+        }
+
+        let surface = surfaceRef.takeUnretainedValue()
+
         lock.lock()
+        let paused = isPaused
+        let hadNonBlack = hasNonBlackFrame
+        let wasBlackSuspended = isCurrentlyBlackSuspended
         let first = !hasDeliveredFirstFrame
         if first { hasDeliveredFirstFrame = true }
-        let activeRenderer = renderer
-        let paused = isPaused
+        let layer = targetLayer
         lock.unlock()
 
         if first {
             onFirstFrame()
         }
 
-        guard !paused, let activeRenderer else { return }
+        guard !paused, let layer else { return }
 
-        if activeRenderer.status == .failed {
-            activeRenderer.flush()
+        // Detect completely pitch-black frames (e.g. Safari WebKit video suspended on inactive Space)
+        // and preserve the last valid frame instead of flashing black.
+        let isPitchBlack = Self.isUniformlyPitchBlack(pixelBuffer)
+        if isPitchBlack && hadNonBlack {
+            if !wasBlackSuspended {
+                lock.lock()
+                isCurrentlyBlackSuspended = true
+                lock.unlock()
+                onBlackFrameStateChanged(true)
+            }
+            return
+        } else if !isPitchBlack {
+            var shouldClearSuspended = false
+            lock.lock()
+            hasNonBlackFrame = true
+            if isCurrentlyBlackSuspended {
+                isCurrentlyBlackSuspended = false
+                shouldClearSuspended = true
+            }
+            lock.unlock()
+            if shouldClearSuspended {
+                onBlackFrameStateChanged(false)
+            }
         }
-        activeRenderer.enqueue(sampleBuffer)
+
+        // Zero-copy GPU-direct IOSurface swap on the CALayer.
+        let box = UncheckedSendableSurface(surface: surface, layer: layer)
+        DispatchQueue.main.async {
+            CATransaction.begin()
+            CATransaction.setDisableActions(true)
+            box.layer.contents = box.surface
+            CATransaction.commit()
+        }
     }
 
     func stream(_ stream: SCStream, didStopWithError error: any Error) {
         onStreamStopped(error.localizedDescription)
     }
+
+    /// Ultra-fast 9-point interior pixel probe (< 0.01ms) to detect pitch-black suspended frames.
+    private static func isUniformlyPitchBlack(_ pixelBuffer: CVPixelBuffer) -> Bool {
+        let width = CVPixelBufferGetWidth(pixelBuffer)
+        let height = CVPixelBufferGetHeight(pixelBuffer)
+        guard width >= 16, height >= 16 else { return false }
+
+        CVPixelBufferLockBaseAddress(pixelBuffer, .readOnly)
+        defer { CVPixelBufferUnlockBaseAddress(pixelBuffer, .readOnly) }
+
+        guard let base = CVPixelBufferGetBaseAddress(pixelBuffer) else { return false }
+        let bytesPerRow = CVPixelBufferGetBytesPerRow(pixelBuffer)
+        let ptr = base.assumingMemoryBound(to: UInt8.self)
+
+        let xs = [width / 4, width / 2, (width * 3) / 4]
+        let ys = [height / 4, height / 2, (height * 3) / 4]
+
+        for y in ys {
+            let rowOffset = y * bytesPerRow
+            for x in xs {
+                let offset = rowOffset + x * 4
+                let b = ptr[offset]
+                let g = ptr[offset + 1]
+                let r = ptr[offset + 2]
+                if r > 3 || g > 3 || b > 3 {
+                    return false
+                }
+            }
+        }
+        return true
+    }
+}
+
+private struct UncheckedSendableSurface: @unchecked Sendable {
+    let surface: IOSurfaceRef
+    let layer: CALayer
 }

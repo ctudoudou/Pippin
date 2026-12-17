@@ -147,7 +147,7 @@ private struct PickerHUDView: View {
 
             // Cross-Space All Windows toggle
             HUDActionPill(
-                title: "All Spaces",
+                title: L10n.shared.t(.allSpaces),
                 systemImage: "square.stack.3d.up",
                 isActive: model.showAllSpacesList
             ) {
@@ -155,15 +155,15 @@ private struct PickerHUDView: View {
                     model.showAllSpacesList.toggle()
                 }
             }
-            .help("Browse windows across all Spaces (Tab)")
+            .help(L10n.shared.t(.allSpacesTooltip))
 
             dividerLine
 
             // Settings button
-            HUDIconButton(systemImage: "gearshape.fill", help: "Settings", action: onOpenSettings)
+            HUDIconButton(systemImage: "gearshape.fill", help: L10n.shared.t(.settingsTooltip), action: onOpenSettings)
 
             // Cancel button
-            HUDIconButton(systemImage: "xmark", help: "Cancel (Esc)", isCircleFilled: true, action: onCancel)
+            HUDIconButton(systemImage: "xmark", help: L10n.shared.t(.cancelTooltip), isCircleFilled: true, action: onCancel)
         }
         .padding(.horizontal, 10)
         .padding(.vertical, 8)

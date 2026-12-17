@@ -91,7 +91,7 @@ final class AppSettings {
         }
 
         let storedFPS = defaults.integer(forKey: Keys.targetFrameRate)
-        self.targetFrameRate = storedFPS > 0 ? storedFPS : 60
+        self.targetFrameRate = storedFPS > 0 ? storedFPS : 30
 
         self.hasCompletedOnboarding = defaults.bool(forKey: Keys.hasCompletedOnboarding)
     }

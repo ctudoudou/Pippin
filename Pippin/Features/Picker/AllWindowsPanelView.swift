@@ -30,7 +30,7 @@ struct AllWindowsPanelView: View {
                 Image(systemName: "magnifyingglass")
                     .font(.system(size: 13, weight: .medium))
                     .foregroundStyle(.secondary)
-                TextField("Search \(mode.label.lowercased())s across all Spaces…", text: $searchText)
+                TextField(L10n.shared.t(.searchPlaceholder), text: $searchText)
                     .textFieldStyle(.plain)
                     .font(.system(size: 13))
                 if !searchText.isEmpty {
@@ -54,7 +54,7 @@ struct AllWindowsPanelView: View {
                     Image(systemName: mode.systemImage)
                         .font(.title3)
                         .foregroundStyle(.secondary)
-                    Text("No matching \(mode.label.lowercased())s")
+                    Text(L10n.shared.t(.noMatches))
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }

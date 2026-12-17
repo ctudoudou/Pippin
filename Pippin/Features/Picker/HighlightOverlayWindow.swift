@@ -156,7 +156,7 @@ private struct HighlightOverlayView: View {
                                     .background(Color.accentColor, in: Capsule())
                             }
 
-                            Text("\(model.state.subtitle)  ·  Click to pin")
+                            Text("\(model.state.subtitle)  ·  \(L10n.shared.t(.clickToPin))")
                                 .font(.system(size: 11, weight: .regular))
                                 .foregroundStyle(.white.opacity(0.74))
                                 .lineLimit(1)

@@ -20,7 +20,7 @@ struct ShortcutRecorderView: View {
                     Circle()
                         .fill(Color.accentColor)
                         .frame(width: 7, height: 7)
-                    Text("Press shortcut…")
+                    Text(L10n.shared.t(.pressShortcutPrompt))
                         .foregroundStyle(.secondary)
                 } else {
                     Text(shortcut.displayString)

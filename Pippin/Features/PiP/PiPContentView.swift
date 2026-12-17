@@ -3,15 +3,14 @@ import SwiftUI
 
 struct PiPContentView: View {
     @Bindable var engine: CaptureEngine
+    @Bindable var l10n = L10n.shared
     let opacityLevel: Double
     let onCycleOpacity: () -> Void
     let onJumpToSource: () -> Void
     let onClose: () -> Void
-    let onResizeDrag: (CGSize) -> Void
-    let onResizeEnd: () -> Void
+    let onResizeEnd: (CGSize) -> Void
 
     @State private var isHovering = false
-    @State private var dragStartSize: CGSize = .zero
 
     private let cornerRadius: CGFloat = 14
 
@@ -33,7 +32,7 @@ struct PiPContentView: View {
                 .strokeBorder(
                     LinearGradient(
                         colors: [
-                            Color.white.opacity(isHovering ? 0.42 : 0.22),
+                            Color.white.opacity(isHovering ? 0.42 : 0.20),
                             Color.white.opacity(isHovering ? 0.16 : 0.08)
                         ],
                         startPoint: .top,
@@ -50,21 +49,21 @@ struct PiPContentView: View {
         }
         .contextMenu {
             if engine.target.mode != .display {
-                Button("Jump to Source") {
+                Button(l10n.t(.jumpToSource)) {
                     onJumpToSource()
                 }
             }
-            Button(engine.isPaused ? "Resume" : "Pause Frame") {
+            Button(engine.isPaused ? l10n.t(.resumeFrame) : l10n.t(.pauseFrame)) {
                 engine.togglePause()
             }
-            Button("Cycle Opacity (\(Int(opacityLevel * 100))%)") {
+            Button("\(l10n.t(.cycleOpacity)) (\(Int(opacityLevel * 100))%)") {
                 onCycleOpacity()
             }
             Divider()
-            Button("Close PiP") {
+            Button(l10n.t(.closePiP)) {
                 onClose()
             }
-            Button("Close All PiP Windows") {
+            Button(l10n.t(.closeAllPiPWindows)) {
                 PiPWindowManager.shared.closeAll()
             }
         }
@@ -82,20 +81,40 @@ struct PiPContentView: View {
             }
             .allowsHitTesting(false)
         case .running:
-            EmptyView()
+            if engine.isVideoSuspendedOnInactiveSpace {
+                VStack {
+                    Spacer()
+                    HStack(spacing: 6) {
+                        Image(systemName: "moon.zzz.fill")
+                            .font(.system(size: 10, weight: .semibold))
+                            .foregroundStyle(.orange)
+                        Text(l10n.t(.inactiveSpaceVideoHint))
+                            .font(.system(size: 10.5, weight: .medium))
+                            .foregroundStyle(.white.opacity(0.92))
+                            .lineLimit(1)
+                    }
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 5)
+                    .background(Color.black.opacity(0.72), in: Capsule())
+                    .overlay(Capsule().strokeBorder(Color.white.opacity(0.16), lineWidth: 0.75))
+                    .padding(.bottom, isHovering ? 48 : 12)
+                }
+                .allowsHitTesting(false)
+                .transition(.opacity)
+            }
         case .paused:
             VStack {
                 HStack(spacing: 5) {
                     Image(systemName: "pause.fill")
                         .font(.system(size: 9, weight: .bold))
-                    Text("PAUSED")
+                    Text(l10n.t(.pausedBadge))
                         .font(.system(size: 10, weight: .bold, design: .rounded))
-                        .tracking(0.6)
+                        .tracking(0.5)
                 }
                 .foregroundStyle(.white)
                 .padding(.horizontal, 9)
                 .padding(.vertical, 4)
-                .background(Color.orange.opacity(0.85), in: Capsule())
+                .background(Color.orange.opacity(0.88), in: Capsule())
                 .padding(.top, 10)
                 Spacer()
             }
@@ -113,7 +132,7 @@ struct PiPContentView: View {
                         .multilineTextAlignment(.center)
                         .lineLimit(3)
                         .padding(.horizontal, 20)
-                    Button("Close") {
+                    Button(l10n.t(.closeButton)) {
                         onClose()
                     }
                     .buttonStyle(.borderedProminent)
@@ -125,7 +144,6 @@ struct PiPContentView: View {
 
     private var hoverChrome: some View {
         ZStack {
-            // Subtle top & bottom gradient vignette for legibility (non-blocking for drag)
             VStack(spacing: 0) {
                 LinearGradient(
                     colors: [Color.black.opacity(0.45), Color.clear],
@@ -143,7 +161,6 @@ struct PiPContentView: View {
             }
             .allowsHitTesting(false)
 
-            // Top bar: Title pill + Close button
             VStack {
                 HStack(alignment: .center, spacing: 8) {
                     HStack(spacing: 6) {
@@ -160,14 +177,14 @@ struct PiPContentView: View {
                     }
                     .padding(.horizontal, 9)
                     .padding(.vertical, 5)
-                    .background(Color.black.opacity(0.45), in: Capsule())
+                    .background(Color.black.opacity(0.48), in: Capsule())
                     .allowsHitTesting(false)
 
                     Spacer(minLength: 4)
 
                     PiPControlButton(
                         systemImage: "xmark",
-                        help: "Close PiP",
+                        help: l10n.t(.closePiP),
                         isDestructive: true,
                         action: onClose
                     )
@@ -176,26 +193,25 @@ struct PiPContentView: View {
 
                 Spacer()
 
-                // Bottom-center floating pill controls + bottom-right resize grip
                 ZStack {
                     HStack(spacing: 4) {
                         if engine.target.mode != .display {
                             PiPControlButton(
                                 systemImage: "arrow.up.forward.app",
-                                help: "Jump to Source (Double-click)",
+                                help: l10n.t(.jumpToSourceHint),
                                 action: onJumpToSource
                             )
                         }
 
                         PiPControlButton(
                             systemImage: engine.isPaused ? "play.fill" : "pause.fill",
-                            help: engine.isPaused ? "Resume" : "Pause Frame",
+                            help: engine.isPaused ? l10n.t(.resumeFrame) : l10n.t(.pauseFrame),
                             action: { engine.togglePause() }
                         )
 
                         PiPControlButton(
                             systemImage: opacitySymbol,
-                            help: "Opacity (\(Int(opacityLevel * 100))%)",
+                            help: "\(l10n.t(.cycleOpacity)) (\(Int(opacityLevel * 100))%)",
                             action: onCycleOpacity
                         )
                     }
@@ -203,7 +219,7 @@ struct PiPContentView: View {
                     .padding(.vertical, 4)
                     .background(
                         Capsule()
-                            .fill(Color.black.opacity(0.58))
+                            .fill(Color.black.opacity(0.60))
                             .overlay(
                                 Capsule()
                                     .strokeBorder(Color.white.opacity(0.18), lineWidth: 0.75)
@@ -212,32 +228,18 @@ struct PiPContentView: View {
 
                     HStack {
                         Spacer()
-                        resizeGrip
+                        NativeResizeGrip(
+                            aspectRatio: engine.contentAspectRatio,
+                            onResizeEnd: onResizeEnd
+                        )
+                        .frame(width: 24, height: 24)
+                        .help(l10n.t(.dragToResize))
                     }
                 }
                 .padding(.horizontal, 10)
                 .padding(.bottom, 10)
             }
         }
-    }
-
-    private var resizeGrip: some View {
-        Image(systemName: "arrow.up.left.and.arrow.down.right")
-            .font(.system(size: 10, weight: .bold))
-            .foregroundStyle(.white.opacity(0.8))
-            .frame(width: 24, height: 24)
-            .background(Color.black.opacity(0.45), in: Circle())
-            .overlay(Circle().strokeBorder(Color.white.opacity(0.18), lineWidth: 0.75))
-            .help("Drag to resize")
-            .gesture(
-                DragGesture(minimumDistance: 1, coordinateSpace: .global)
-                    .onChanged { value in
-                        onResizeDrag(value.translation)
-                    }
-                    .onEnded { _ in
-                        onResizeEnd()
-                    }
-            )
     }
 
     private var opacitySymbol: String {
@@ -247,6 +249,128 @@ struct PiPContentView: View {
             return "circle.lefthalf.filled"
         } else {
             return "circle.dotted"
+        }
+    }
+}
+
+/// Native AppKit screen-space resize grip (zero oscillation, silky 120Hz aspect-locked resize).
+private struct NativeResizeGrip: NSViewRepresentable {
+    let aspectRatio: CGFloat
+    let onResizeEnd: (CGSize) -> Void
+
+    func makeNSView(context: Context) -> ResizeGripNSView {
+        let view = ResizeGripNSView()
+        view.aspectRatio = aspectRatio
+        view.onResizeEnd = onResizeEnd
+        return view
+    }
+
+    func updateNSView(_ nsView: ResizeGripNSView, context: Context) {
+        nsView.aspectRatio = aspectRatio
+        nsView.onResizeEnd = onResizeEnd
+    }
+}
+
+private final class ResizeGripNSView: NSView {
+    var aspectRatio: CGFloat = 16.0 / 9.0
+    var onResizeEnd: ((CGSize) -> Void)?
+
+    private var isHovered = false
+    private var trackingArea: NSTrackingArea?
+
+    override init(frame frameRect: NSRect) {
+        super.init(frame: frameRect)
+        wantsLayer = true
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) has not been implemented")
+    }
+
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+    override var mouseDownCanMoveWindow: Bool { false }
+
+    override func updateTrackingAreas() {
+        super.updateTrackingAreas()
+        if let trackingArea { removeTrackingArea(trackingArea) }
+        let area = NSTrackingArea(
+            rect: bounds,
+            options: [.mouseEnteredAndExited, .activeAlways],
+            owner: self,
+            userInfo: nil
+        )
+        addTrackingArea(area)
+        trackingArea = area
+    }
+
+    override func mouseEntered(with event: NSEvent) {
+        isHovered = true
+        needsDisplay = true
+    }
+
+    override func mouseExited(with event: NSEvent) {
+        isHovered = false
+        needsDisplay = true
+    }
+
+    override func draw(_ dirtyRect: NSRect) {
+        let circleRect = bounds.insetBy(dx: 1, dy: 1)
+        let path = NSBezierPath(ovalIn: circleRect)
+        NSColor.black.withAlphaComponent(isHovered ? 0.72 : 0.48).setFill()
+        path.fill()
+        NSColor.white.withAlphaComponent(isHovered ? 0.36 : 0.18).setStroke()
+        path.lineWidth = 0.75
+        path.stroke()
+
+        // Crisp diagonal corner grip lines
+        NSColor.white.withAlphaComponent(isHovered ? 0.95 : 0.75).setStroke()
+        let grip = NSBezierPath()
+        grip.lineWidth = 1.4
+        grip.lineCapStyle = .round
+        grip.move(to: NSPoint(x: bounds.midX - 3, y: bounds.midY - 3))
+        grip.line(to: NSPoint(x: bounds.midX + 3.5, y: bounds.midY + 3.5))
+        grip.move(to: NSPoint(x: bounds.midX + 0.5, y: bounds.midY - 3.5))
+        grip.line(to: NSPoint(x: bounds.midX + 3.5, y: bounds.midY - 0.5))
+        grip.stroke()
+    }
+
+    override func mouseDown(with event: NSEvent) {
+        guard let window else { return }
+        let startMouse = NSEvent.mouseLocation
+        let startFrame = window.frame
+        let ratio = max(aspectRatio, 0.35)
+        let minSize = window.minSize
+        let maxSize = window.maxSize
+
+        while let next = window.nextEvent(matching: [.leftMouseDragged, .leftMouseUp]) {
+            let current = NSEvent.mouseLocation
+            let dx = current.x - startMouse.x
+            let dy = startMouse.y - current.y // Positive when dragging downward
+
+            let widthFromX = startFrame.width + dx
+            let widthFromY = (startFrame.height + dy) * ratio
+            let rawWidth = abs(dx) >= abs(dy * ratio) ? widthFromX : widthFromY
+
+            var width = min(max(rawWidth, minSize.width), maxSize.width)
+            var height = round(width / ratio)
+            if height < minSize.height {
+                height = minSize.height
+                width = round(height * ratio)
+            } else if height > maxSize.height {
+                height = maxSize.height
+                width = round(height * ratio)
+            }
+
+            // Anchor top-left corner so the bottom-right corner follows the cursor smoothly.
+            let newOriginY = startFrame.maxY - height
+            let newFrame = NSRect(x: startFrame.minX, y: newOriginY, width: width, height: height)
+            window.setFrame(newFrame, display: true)
+
+            if next.type == .leftMouseUp {
+                onResizeEnd?(newFrame.size)
+                break
+            }
         }
     }
 }
@@ -270,7 +394,7 @@ private struct PiPControlButton: View {
                         .fill(
                             isHovered
                                 ? (isDestructive ? Color.red.opacity(0.85) : Color.white.opacity(0.24))
-                                : (isDestructive ? Color.black.opacity(0.5) : Color.clear)
+                                : (isDestructive ? Color.black.opacity(0.52) : Color.clear)
                         )
                 )
                 .contentShape(Circle())

@@ -1,34 +1,37 @@
 import AppKit
-import AVFoundation
+import QuartzCore
 import SwiftUI
 
 struct VideoDisplayView: NSViewRepresentable {
     let engine: CaptureEngine
     let onDoubleClick: () -> Void
 
-    func makeNSView(context: Context) -> SampleBufferNSView {
-        let view = SampleBufferNSView()
+    func makeNSView(context: Context) -> SurfaceDisplayNSView {
+        let view = SurfaceDisplayNSView()
         view.onDoubleClick = onDoubleClick
-        engine.attach(displayLayer: view.displayLayer)
+        engine.attach(layer: view.surfaceLayer)
         return view
     }
 
-    func updateNSView(_ nsView: SampleBufferNSView, context: Context) {
+    func updateNSView(_ nsView: SurfaceDisplayNSView, context: Context) {
         nsView.onDoubleClick = onDoubleClick
-        engine.attach(displayLayer: nsView.displayLayer)
+        engine.attach(layer: nsView.surfaceLayer)
     }
 }
 
-final class SampleBufferNSView: NSView {
-    let displayLayer = AVSampleBufferDisplayLayer()
+/// Zero-copy `CALayer` display surface supporting native window dragging and double-click activation.
+final class SurfaceDisplayNSView: NSView {
+    let surfaceLayer = CALayer()
     var onDoubleClick: (() -> Void)?
 
     override init(frame frameRect: NSRect) {
         super.init(frame: frameRect)
         wantsLayer = true
-        layer = displayLayer
-        displayLayer.videoGravity = .resizeAspect
-        displayLayer.backgroundColor = NSColor(calibratedWhite: 0.08, alpha: 1.0).cgColor
+        layer = surfaceLayer
+        surfaceLayer.contentsGravity = .resizeAspect
+        surfaceLayer.backgroundColor = NSColor(calibratedWhite: 0.07, alpha: 1.0).cgColor
+        surfaceLayer.magnificationFilter = .trilinear
+        surfaceLayer.minificationFilter = .trilinear
     }
 
     @available(*, unavailable)
@@ -52,7 +55,7 @@ final class SampleBufferNSView: NSView {
         super.layout()
         CATransaction.begin()
         CATransaction.setDisableActions(true)
-        displayLayer.frame = bounds
+        surfaceLayer.frame = bounds
         CATransaction.commit()
     }
 }
