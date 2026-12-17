@@ -48,7 +48,7 @@ struct PiPContentView: View {
             }
         }
         .contextMenu {
-            if engine.target.mode != .display {
+            if !engine.target.isDisplayBased {
                 Button(l10n.t(.jumpToSource)) {
                     onJumpToSource()
                 }
@@ -195,7 +195,7 @@ struct PiPContentView: View {
 
                 ZStack {
                     HStack(spacing: 4) {
-                        if engine.target.mode != .display {
+                        if !engine.target.isDisplayBased {
                             PiPControlButton(
                                 systemImage: "arrow.up.forward.app",
                                 help: l10n.t(.jumpToSourceHint),

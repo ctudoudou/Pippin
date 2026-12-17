@@ -14,6 +14,7 @@ struct HighlightOverlayState: Equatable {
     var subtitle: String = ""
     var modeLabel: String = ""
     var appIcon: NSImage?
+    var isLiveDragging: Bool = false
 }
 
 /// Hosting view that accepts first-click events immediately without requiring prior focus.
@@ -25,16 +26,22 @@ final class FirstMouseHostingView<Content: View>: NSHostingView<Content> {
 final class HighlightOverlayWindow: NSWindow {
     let screenFrame: NSRect
     private let overlayModel = HighlightOverlayModel()
-    private let onLeftClick: () -> Void
+    private let onMouseDown: (NSPoint) -> Void
+    private let onMouseDragged: (NSPoint) -> Void
+    private let onMouseUp: (NSPoint) -> Void
     private let onRightClick: () -> Void
 
     init(
         screen: NSScreen,
-        onLeftClick: @escaping () -> Void,
+        onMouseDown: @escaping (NSPoint) -> Void,
+        onMouseDragged: @escaping (NSPoint) -> Void,
+        onMouseUp: @escaping (NSPoint) -> Void,
         onRightClick: @escaping () -> Void
     ) {
         self.screenFrame = screen.frame
-        self.onLeftClick = onLeftClick
+        self.onMouseDown = onMouseDown
+        self.onMouseDragged = onMouseDragged
+        self.onMouseUp = onMouseUp
         self.onRightClick = onRightClick
 
         super.init(
@@ -67,7 +74,15 @@ final class HighlightOverlayWindow: NSWindow {
     }
 
     override func mouseDown(with event: NSEvent) {
-        onLeftClick()
+        onMouseDown(NSEvent.mouseLocation)
+    }
+
+    override func mouseDragged(with event: NSEvent) {
+        onMouseDragged(NSEvent.mouseLocation)
+    }
+
+    override func mouseUp(with event: NSEvent) {
+        onMouseUp(NSEvent.mouseLocation)
     }
 
     override func rightMouseDown(with event: NSEvent) {
@@ -184,7 +199,10 @@ private struct HighlightOverlayView: View {
                     .position(x: clampedX, y: clampedY)
                 }
             }
-            .animation(.spring(response: 0.16, dampingFraction: 0.86), value: model.state.regions)
+            .animation(
+                model.state.isLiveDragging ? nil : .spring(response: 0.16, dampingFraction: 0.86),
+                value: model.state.regions
+            )
         }
         .ignoresSafeArea()
     }

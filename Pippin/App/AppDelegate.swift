@@ -38,13 +38,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func togglePicker() {
-        PermissionManager.shared.refresh()
-        if !PermissionManager.shared.hasScreenRecordingPermission {
-            PermissionManager.shared.requestScreenRecordingPermission()
-            showSettingsWindow()
-            return
-        }
         ScreenPickerCoordinator.shared.toggle { [weak self] in
+            PermissionManager.shared.refresh()
             self?.showSettingsWindow()
         }
     }

@@ -2,6 +2,7 @@ import AppKit
 import ApplicationServices
 import CoreGraphics
 import Observation
+import ScreenCaptureKit
 
 @MainActor
 @Observable
@@ -16,8 +17,25 @@ final class PermissionManager {
     }
 
     func refresh() {
-        hasScreenRecordingPermission = CGPreflightScreenCaptureAccess()
         hasAccessibilityPermission = AXIsProcessTrusted()
+        if CGPreflightScreenCaptureAccess() {
+            hasScreenRecordingPermission = true
+            return
+        }
+        // `CGPreflightScreenCaptureAccess()` can return stale `false` after granting on macOS 15+.
+        // Verify authoritatively with ScreenCaptureKit without triggering a system prompt.
+        Task { [weak self] in
+            await self?.verifyScreenRecordingWithSCKit()
+        }
+    }
+
+    private func verifyScreenRecordingWithSCKit() async {
+        do {
+            _ = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true)
+            hasScreenRecordingPermission = true
+        } catch {
+            hasScreenRecordingPermission = false
+        }
     }
 
     @discardableResult

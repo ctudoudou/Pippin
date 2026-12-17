@@ -11,7 +11,7 @@ struct AllWindowsPanelView: View {
     private var filteredTargets: [CaptureTarget] {
         let base: [CaptureTarget]
         switch mode {
-        case .window: base = snapshot.allWindows
+        case .window, .region: base = snapshot.allWindows
         case .application: base = snapshot.applications
         case .display: base = snapshot.displays
         }

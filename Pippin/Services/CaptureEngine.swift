@@ -30,6 +30,7 @@ final class CaptureEngine {
     @ObservationIgnored private var outputHandler: StreamOutputHandler?
     @ObservationIgnored private var terminationObserver: NSObjectProtocol?
     @ObservationIgnored private var currentSourcePointSize: CGSize = .zero
+    @ObservationIgnored private var currentSourceCropRect: CGRect?
     @ObservationIgnored private var currentStreamConfig: SCStreamConfiguration?
     @ObservationIgnored private var resizeConfigTask: Task<Void, Never>?
     @ObservationIgnored private weak var targetLayer: CALayer?
@@ -55,11 +56,12 @@ final class CaptureEngine {
 
         do {
             let shareable = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: false)
-            let (filter, sourcePointSize) = try makeFilterAndSourceSize(from: shareable)
+            let (filter, sourcePointSize, cropRect) = try makeFilterAndSourceSize(from: shareable)
             self.currentSourcePointSize = sourcePointSize
+            self.currentSourceCropRect = cropRect
 
             if sourcePointSize.width > 10 && sourcePointSize.height > 10 {
-                contentAspectRatio = min(max(sourcePointSize.width / sourcePointSize.height, 0.4), 3.2)
+                contentAspectRatio = min(max(sourcePointSize.width / sourcePointSize.height, 0.35), 4.0)
             }
 
             let config = makeStreamConfiguration(forWindowPointSize: initialWindowPointSize)
@@ -170,7 +172,10 @@ final class CaptureEngine {
         config.pixelFormat = kCVPixelFormatType_32BGRA
         config.scalesToFit = true
         config.shouldBeOpaque = true
-        if target.mode != .display {
+        if let cropRect = currentSourceCropRect {
+            config.sourceRect = cropRect
+        }
+        if !target.isDisplayBased {
             config.ignoreShadowsSingleWindow = true
         }
         return config
@@ -225,7 +230,7 @@ final class CaptureEngine {
         }
     }
 
-    private func makeFilterAndSourceSize(from content: SCShareableContent) throws -> (SCContentFilter, CGSize) {
+    private func makeFilterAndSourceSize(from content: SCShareableContent) throws -> (SCContentFilter, CGSize, CGRect?) {
         let ownPID = ProcessInfo.processInfo.processIdentifier
         let ownApp = content.applications.filter { $0.processID == ownPID }
 
@@ -240,7 +245,20 @@ final class CaptureEngine {
             }
             let filter = SCContentFilter(desktopIndependentWindow: scWindow)
             let size = scWindow.frame.width > 10 ? scWindow.frame.size : fallbackFrame.size
-            return (filter, size)
+            return (filter, size, nil)
+
+        case let .windowRegion(windowID, _, _, _, _, fallbackWindowFrame, cropRect):
+            guard let scWindow = content.windows.first(where: { $0.windowID == windowID }) else {
+                throw NSError(
+                    domain: "Pippin.Capture",
+                    code: 404,
+                    userInfo: [NSLocalizedDescriptionKey: L10n.shared.t(.appClosedMessage)]
+                )
+            }
+            let filter = SCContentFilter(desktopIndependentWindow: scWindow)
+            let boundsSize = scWindow.frame.width > 10 ? scWindow.frame.size : fallbackWindowFrame.size
+            let clamped = clampRect(cropRect, inside: boundsSize)
+            return (filter, clamped.size, clamped)
 
         case let .application(pid, _, _, displayID, fallbackFrame):
             let appWindows = content.windows
@@ -250,7 +268,7 @@ final class CaptureEngine {
             if let primaryWindow = appWindows.first {
                 let filter = SCContentFilter(desktopIndependentWindow: primaryWindow)
                 let size = primaryWindow.frame.width > 10 ? primaryWindow.frame.size : fallbackFrame.size
-                return (filter, size)
+                return (filter, size, nil)
             }
 
             guard let scApp = content.applications.first(where: { $0.processID == pid }) else {
@@ -270,7 +288,7 @@ final class CaptureEngine {
             }
             let filter = SCContentFilter(display: scDisplay, including: [scApp], exceptingWindows: [])
             let size = fallbackFrame.width > 10 ? fallbackFrame.size : CGSize(width: scDisplay.width, height: scDisplay.height)
-            return (filter, size)
+            return (filter, size, nil)
 
         case let .display(displayID, _, _):
             let scDisplay = content.displays.first(where: { $0.displayID == displayID }) ?? content.displays.first
@@ -282,8 +300,32 @@ final class CaptureEngine {
                 )
             }
             let filter = SCContentFilter(display: scDisplay, excludingApplications: ownApp, exceptingWindows: [])
-            return (filter, CGSize(width: scDisplay.width, height: scDisplay.height))
+            return (filter, CGSize(width: scDisplay.width, height: scDisplay.height), nil)
+
+        case let .displayRegion(displayID, _, _, cropRect):
+            let scDisplay = content.displays.first(where: { $0.displayID == displayID }) ?? content.displays.first
+            guard let scDisplay else {
+                throw NSError(
+                    domain: "Pippin.Capture",
+                    code: 404,
+                    userInfo: [NSLocalizedDescriptionKey: "The selected display is unavailable."]
+                )
+            }
+            let filter = SCContentFilter(display: scDisplay, excludingApplications: ownApp, exceptingWindows: [])
+            let boundsSize = CGSize(width: scDisplay.width, height: scDisplay.height)
+            let clamped = clampRect(cropRect, inside: boundsSize)
+            return (filter, clamped.size, clamped)
         }
+    }
+
+    private func clampRect(_ rect: CGRect, inside size: CGSize) -> CGRect {
+        let maxW = max(size.width, 32)
+        let maxH = max(size.height, 32)
+        let x = min(max(rect.origin.x, 0), maxW - 32)
+        let y = min(max(rect.origin.y, 0), maxH - 32)
+        let w = min(max(rect.width, 32), maxW - x)
+        let h = min(max(rect.height, 32), maxH - y)
+        return CGRect(x: x, y: y, width: w, height: h)
     }
 }
 

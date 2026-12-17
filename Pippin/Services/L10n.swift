@@ -106,6 +106,7 @@ enum L10nKey {
     case modeWindow
     case modeApp
     case modeDisplay
+    case modeRegion
     case allSpaces
     case searchPlaceholder
     case noMatches
@@ -216,6 +217,7 @@ final class L10n {
         case .modeWindow: return "Window"
         case .modeApp: return "App"
         case .modeDisplay: return "Display"
+        case .modeRegion: return "Region"
         case .allSpaces: return "All Spaces"
         case .searchPlaceholder: return "Search across all Spaces…"
         case .noMatches: return "No matching items"
@@ -289,6 +291,7 @@ final class L10n {
         case .modeWindow: return "窗口"
         case .modeApp: return "应用"
         case .modeDisplay: return "屏幕"
+        case .modeRegion: return "区域"
         case .allSpaces: return "全部桌面"
         case .searchPlaceholder: return "搜索所有桌面中的目标…"
         case .noMatches: return "没有匹配的结果"
@@ -362,6 +365,7 @@ final class L10n {
         case .modeWindow: return "視窗"
         case .modeApp: return "應用"
         case .modeDisplay: return "螢幕"
+        case .modeRegion: return "區域"
         case .allSpaces: return "全部桌面"
         case .searchPlaceholder: return "搜尋所有桌面中的目標…"
         case .noMatches: return "沒有符合的項目"
@@ -435,6 +439,7 @@ final class L10n {
         case .modeWindow: return "ウィンドウ"
         case .modeApp: return "アプリ"
         case .modeDisplay: return "画面"
+        case .modeRegion: return "範囲"
         case .allSpaces: return "すべてのスペース"
         case .searchPlaceholder: return "すべてのスペースから検索…"
         case .noMatches: return "一致する項目がありません"
@@ -508,6 +513,7 @@ final class L10n {
         case .modeWindow: return "창"
         case .modeApp: return "앱"
         case .modeDisplay: return "화면"
+        case .modeRegion: return "영역"
         case .allSpaces: return "모든 데스크톱"
         case .searchPlaceholder: return "모든 데스크톱에서 검색…"
         case .noMatches: return "일치하는 항목 없음"
@@ -581,6 +587,7 @@ final class L10n {
         case .modeWindow: return "Fenster"
         case .modeApp: return "App"
         case .modeDisplay: return "Bildschirm"
+        case .modeRegion: return "Bereich"
         case .allSpaces: return "Alle Spaces"
         case .searchPlaceholder: return "Auf allen Spaces suchen…"
         case .noMatches: return "Keine Treffer"
@@ -654,6 +661,7 @@ final class L10n {
         case .modeWindow: return "Fenêtre"
         case .modeApp: return "App"
         case .modeDisplay: return "Écran"
+        case .modeRegion: return "Zone"
         case .allSpaces: return "Tous les espaces"
         case .searchPlaceholder: return "Rechercher sur tous les espaces…"
         case .noMatches: return "Aucun résultat"
@@ -727,6 +735,7 @@ final class L10n {
         case .modeWindow: return "Ventana"
         case .modeApp: return "App"
         case .modeDisplay: return "Pantalla"
+        case .modeRegion: return "Área"
         case .allSpaces: return "Todos los espacios"
         case .searchPlaceholder: return "Buscar en todos los espacios…"
         case .noMatches: return "Sin resultados"
@@ -800,6 +809,7 @@ final class L10n {
         case .modeWindow: return "Janela"
         case .modeApp: return "App"
         case .modeDisplay: return "Tela"
+        case .modeRegion: return "Área"
         case .allSpaces: return "Todos os espaços"
         case .searchPlaceholder: return "Buscar em todos os espaços…"
         case .noMatches: return "Nenhum resultado"

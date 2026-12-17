@@ -7,12 +7,13 @@ enum WindowActivationService {
     /// raises the specific source window.
     static func jumpToSource(_ target: CaptureTarget) {
         switch target.kind {
-        case let .window(_, title, _, _, pid, _):
+        case let .window(_, title, _, _, pid, _),
+             let .windowRegion(_, title, _, _, pid, _, _):
             activateApp(pid: pid)
             raiseSpecificWindow(pid: pid, matchingTitle: title)
         case let .application(pid, _, _, _, _):
             activateApp(pid: pid)
-        case .display:
+        case .display, .displayRegion:
             break
         }
     }

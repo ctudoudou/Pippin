@@ -6,6 +6,7 @@ enum CaptureMode: String, CaseIterable, Identifiable, Sendable {
     case window
     case application
     case display
+    case region
 
     var id: String { rawValue }
 
@@ -15,6 +16,7 @@ enum CaptureMode: String, CaseIterable, Identifiable, Sendable {
         case .window: return L10n.shared.t(.modeWindow)
         case .application: return L10n.shared.t(.modeApp)
         case .display: return L10n.shared.t(.modeDisplay)
+        case .region: return L10n.shared.t(.modeRegion)
         }
     }
 
@@ -23,6 +25,7 @@ enum CaptureMode: String, CaseIterable, Identifiable, Sendable {
         case .window: return "macwindow"
         case .application: return "app.dashed"
         case .display: return "display"
+        case .region: return "crop"
         }
     }
 }
@@ -49,6 +52,21 @@ struct CaptureTarget: Identifiable, Sendable, Equatable {
             name: String,
             frame: CGRect
         )
+        case windowRegion(
+            windowID: CGWindowID,
+            title: String,
+            appName: String,
+            bundleID: String?,
+            pid: pid_t,
+            windowFrame: CGRect,
+            cropRect: CGRect
+        )
+        case displayRegion(
+            displayID: CGDirectDisplayID,
+            name: String,
+            displayFrame: CGRect,
+            cropRect: CGRect
+        )
     }
 
     let id: UUID
@@ -64,17 +82,27 @@ struct CaptureTarget: Identifiable, Sendable, Equatable {
         case .window: return .window
         case .application: return .application
         case .display: return .display
+        case .windowRegion, .displayRegion: return .region
+        }
+    }
+
+    var isDisplayBased: Bool {
+        switch kind {
+        case .display, .displayRegion: return true
+        case .window, .application, .windowRegion: return false
         }
     }
 
     var displayTitle: String {
         switch kind {
-        case let .window(_, title, appName, _, _, _):
+        case let .window(_, title, appName, _, _, _),
+             let .windowRegion(_, title, appName, _, _, _, _):
             let trimmed = title.trimmingCharacters(in: .whitespacesAndNewlines)
             return trimmed.isEmpty ? appName : trimmed
         case let .application(_, appName, _, _, _):
             return appName
-        case let .display(_, name, _):
+        case let .display(_, name, _),
+             let .displayRegion(_, name, _, _):
             return name
         }
     }
@@ -84,10 +112,14 @@ struct CaptureTarget: Identifiable, Sendable, Equatable {
         switch kind {
         case let .window(_, _, appName, _, _, _):
             return appName
+        case let .windowRegion(_, _, appName, _, _, _, cropRect):
+            return "\(appName) · \(Int(cropRect.width)) × \(Int(cropRect.height))"
         case .application:
             return L10n.shared.t(.applicationSubtitle)
         case let .display(_, _, frame):
             return "\(Int(frame.width)) × \(Int(frame.height))"
+        case let .displayRegion(_, _, _, cropRect):
+            return "\(Int(cropRect.width)) × \(Int(cropRect.height))"
         }
     }
 
@@ -96,20 +128,23 @@ struct CaptureTarget: Identifiable, Sendable, Equatable {
         case let .window(_, _, _, _, _, frame): return frame
         case let .application(_, _, _, _, frame): return frame
         case let .display(_, _, frame): return frame
+        case let .windowRegion(_, _, _, _, _, _, cropRect): return cropRect
+        case let .displayRegion(_, _, _, cropRect): return cropRect
         }
     }
 
     var aspectRatio: CGFloat {
         let size = sourceFrame.size
         guard size.width > 10, size.height > 10 else { return 16.0 / 9.0 }
-        return min(max(size.width / size.height, 0.4), 3.2)
+        return min(max(size.width / size.height, 0.35), 4.0)
     }
 
     var ownerPID: pid_t? {
         switch kind {
         case let .window(_, _, _, _, pid, _): return pid
+        case let .windowRegion(_, _, _, _, pid, _, _): return pid
         case let .application(pid, _, _, _, _): return pid
-        case .display: return nil
+        case .display, .displayRegion: return nil
         }
     }
 
@@ -119,6 +154,6 @@ struct CaptureTarget: Identifiable, Sendable, Equatable {
            let app = NSRunningApplication(processIdentifier: pid) {
             return app.icon
         }
-        return NSImage(systemSymbolName: "display", accessibilityDescription: "Display")
+        return NSImage(systemSymbolName: mode == .region ? "crop" : "display", accessibilityDescription: "Display")
     }
 }

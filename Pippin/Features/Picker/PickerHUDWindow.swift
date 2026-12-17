@@ -48,7 +48,7 @@ final class PickerHUDWindowController: NSWindowController {
         hostingView.layer?.backgroundColor = NSColor.clear.cgColor
 
         let panel = PickerHUDPanel(
-            contentRect: NSRect(x: 0, y: 0, width: 540, height: 74),
+            contentRect: NSRect(x: 0, y: 0, width: 640, height: 74),
             styleMask: [.borderless],
             backing: .buffered,
             defer: false
@@ -83,7 +83,7 @@ final class PickerHUDWindowController: NSWindowController {
     func updatePanelSize(expanded: Bool) {
         guard let panel = window else { return }
         let visible = screen.visibleFrame
-        let width: CGFloat = 540
+        let width: CGFloat = 640
         let height: CGFloat = expanded ? 420 : 74
         let origin = NSPoint(
             x: round(visible.midX - width / 2),

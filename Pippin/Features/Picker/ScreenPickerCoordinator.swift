@@ -2,7 +2,7 @@ import AppKit
 import Carbon.HIToolbox
 import Foundation
 
-/// Coordinates screenshot-style hover highlighting across all displays plus the floating glass HUD.
+/// Coordinates screenshot-style hover highlighting and drag-to-crop region selection across all displays.
 @MainActor
 final class ScreenPickerCoordinator {
     static let shared = ScreenPickerCoordinator()
@@ -13,6 +13,9 @@ final class ScreenPickerCoordinator {
     private var snapshot: ShareableContentSnapshot?
     private var hoveredTarget: CaptureTarget?
     private var lastRenderedTargetKey: String?
+
+    // Drag-to-crop state for `.region` mode (AppKit screen coordinates)
+    private var dragStartAppKit: NSPoint?
 
     private var localKeyMonitor: Any?
     private var globalKeyMonitor: Any?
@@ -45,7 +48,6 @@ final class ScreenPickerCoordinator {
                 let fetched = try await ShareableContentProvider.fetchSnapshot()
                 self.presentPicker(with: fetched)
             } catch {
-                // If permission was revoked or unavailable, guide user to settings.
                 PermissionManager.shared.refresh()
                 onOpenSettings()
             }
@@ -59,18 +61,25 @@ final class ScreenPickerCoordinator {
     private func presentPicker(with snapshot: ShareableContentSnapshot) {
         self.snapshot = snapshot
         self.hoveredTarget = nil
+        self.lastRenderedTargetKey = nil
+        self.dragStartAppKit = nil
 
         hudModel = PickerHUDModel()
         hudModel.snapshot = snapshot
         hudModel.mode = .window
         hudModel.showAllSpacesList = false
 
-        // One borderless highlight overlay per connected display.
         overlayWindows = NSScreen.screens.map { screen in
             let overlay = HighlightOverlayWindow(
                 screen: screen,
-                onLeftClick: { [weak self] in
-                    self?.confirmHoveredSelection()
+                onMouseDown: { [weak self] point in
+                    self?.handleOverlayMouseDown(at: point)
+                },
+                onMouseDragged: { [weak self] point in
+                    self?.handleOverlayMouseDragged(to: point)
+                },
+                onMouseUp: { [weak self] point in
+                    self?.handleOverlayMouseUp(at: point)
                 },
                 onRightClick: { [weak self] in
                     self?.cancel()
@@ -80,7 +89,6 @@ final class ScreenPickerCoordinator {
             return overlay
         }
 
-        // Place the glass HUD on the display currently holding the mouse cursor.
         let cursorLocation = NSEvent.mouseLocation
         let activeScreen = NSScreen.screens.first { $0.frame.contains(cursorLocation) }
             ?? NSScreen.main
@@ -90,9 +98,17 @@ final class ScreenPickerCoordinator {
             let hud = PickerHUDWindowController(
                 screen: activeScreen,
                 model: hudModel,
-                onModeChanged: { [weak self] _ in
-                    self?.lastRenderedTargetKey = nil
-                    self?.updateHighlight(at: NSEvent.mouseLocation)
+                onModeChanged: { [weak self] newMode in
+                    guard let self else { return }
+                    self.dragStartAppKit = nil
+                    self.lastRenderedTargetKey = nil
+                    if newMode == .region {
+                        self.hudModel.showAllSpacesList = false
+                        self.hoveredTarget = nil
+                        self.clearAllHighlights()
+                    } else {
+                        self.updateHighlight(at: NSEvent.mouseLocation)
+                    }
                 },
                 onSelectTarget: { [weak self] target in
                     self?.completeSelection(with: target)
@@ -154,36 +170,190 @@ final class ScreenPickerCoordinator {
             cancel()
             return true
         case kVK_Tab:
+            if hudModel.mode == .region {
+                hudModel.mode = .window
+            }
             hudModel.showAllSpacesList.toggle()
             hudController?.focusPanel()
             return true
         case kVK_ANSI_1 where !hudModel.showAllSpacesList:
-            hudModel.mode = .window
-            lastRenderedTargetKey = nil
-            updateHighlight(at: NSEvent.mouseLocation)
+            switchMode(.window)
             return true
         case kVK_ANSI_2 where !hudModel.showAllSpacesList:
-            hudModel.mode = .application
-            lastRenderedTargetKey = nil
-            updateHighlight(at: NSEvent.mouseLocation)
+            switchMode(.application)
             return true
         case kVK_ANSI_3 where !hudModel.showAllSpacesList:
-            hudModel.mode = .display
-            lastRenderedTargetKey = nil
-            updateHighlight(at: NSEvent.mouseLocation)
+            switchMode(.display)
+            return true
+        case kVK_ANSI_4 where !hudModel.showAllSpacesList:
+            switchMode(.region)
             return true
         default:
             return false
         }
     }
 
+    private func switchMode(_ mode: CaptureMode) {
+        hudModel.mode = mode
+        dragStartAppKit = nil
+        lastRenderedTargetKey = nil
+        if mode == .region {
+            hudModel.showAllSpacesList = false
+            hoveredTarget = nil
+            clearAllHighlights()
+        } else {
+            updateHighlight(at: NSEvent.mouseLocation)
+        }
+    }
+
+    // MARK: - Mouse Handling (Click vs Drag-to-Crop)
+
+    private func handleOverlayMouseDown(at appKitPoint: NSPoint) {
+        if hudModel.mode == .region {
+            dragStartAppKit = appKitPoint
+            clearAllHighlights()
+        } else {
+            confirmHoveredSelection()
+        }
+    }
+
+    private func handleOverlayMouseDragged(to appKitPoint: NSPoint) {
+        guard hudModel.mode == .region, let start = dragStartAppKit else { return }
+        let cgStart = ShareableContentProvider.cgPoint(fromAppKit: start)
+        let cgEnd = ShareableContentProvider.cgPoint(fromAppKit: appKitPoint)
+        let cgRect = normalizedRect(from: cgStart, to: cgEnd)
+        guard cgRect.width >= 4, cgRect.height >= 4 else { return }
+
+        let matchedWindow = bestMatchingWindow(forCGRect: cgRect)
+        let title = "\(Int(cgRect.width)) × \(Int(cgRect.height))"
+        let subtitle: String
+        let icon: NSImage?
+        if let matchedWindow {
+            subtitle = matchedWindow.displayTitle
+            icon = matchedWindow.appIcon
+        } else {
+            subtitle = L10n.shared.t(.modeDisplay)
+            icon = NSImage(systemSymbolName: "crop", accessibilityDescription: nil)
+        }
+
+        renderCustomHighlight(
+            cgRects: [cgRect],
+            primaryCGRect: cgRect,
+            cornerRadius: 10,
+            title: title,
+            subtitle: subtitle,
+            modeLabel: L10n.shared.t(.modeRegion),
+            appIcon: icon,
+            isLiveDragging: true
+        )
+    }
+
+    private func handleOverlayMouseUp(at appKitPoint: NSPoint) {
+        guard hudModel.mode == .region, let start = dragStartAppKit else { return }
+        dragStartAppKit = nil
+
+        let cgStart = ShareableContentProvider.cgPoint(fromAppKit: start)
+        let cgEnd = ShareableContentProvider.cgPoint(fromAppKit: appKitPoint)
+        let cgRect = normalizedRect(from: cgStart, to: cgEnd)
+
+        guard cgRect.width >= 32, cgRect.height >= 32 else {
+            clearAllHighlights()
+            return
+        }
+
+        if let target = buildRegionTarget(forCGRect: cgRect) {
+            completeSelection(with: target)
+        } else {
+            clearAllHighlights()
+        }
+    }
+
+    private func normalizedRect(from a: CGPoint, to b: CGPoint) -> CGRect {
+        CGRect(
+            x: min(a.x, b.x),
+            y: min(a.y, b.y),
+            width: abs(b.x - a.x),
+            height: abs(b.y - a.y)
+        )
+    }
+
+    /// If >= 75% of the dragged region lies inside a single front-most on-screen window,
+    /// binds the crop to that window so it continues tracking even if moved or on another Space.
+    private func bestMatchingWindow(forCGRect cgRect: CGRect) -> CaptureTarget? {
+        guard let snapshot else { return nil }
+        let area = cgRect.width * cgRect.height
+        guard area > 0 else { return nil }
+
+        for window in snapshot.onScreenWindows {
+            let intersection = cgRect.intersection(window.sourceFrame)
+            guard !intersection.isNull else { continue }
+            let overlapRatio = (intersection.width * intersection.height) / area
+            if overlapRatio >= 0.75 {
+                return window
+            }
+        }
+        return nil
+    }
+
+    private func buildRegionTarget(forCGRect cgRect: CGRect) -> CaptureTarget? {
+        guard let snapshot else { return nil }
+
+        if let matchedWindow = bestMatchingWindow(forCGRect: cgRect),
+           case let .window(windowID, title, appName, bundleID, pid, windowFrame) = matchedWindow.kind {
+            let clipped = cgRect.intersection(windowFrame)
+            guard !clipped.isNull, clipped.width >= 24, clipped.height >= 24 else { return nil }
+            let localCrop = CGRect(
+                x: clipped.origin.x - windowFrame.origin.x,
+                y: clipped.origin.y - windowFrame.origin.y,
+                width: clipped.width,
+                height: clipped.height
+            )
+            return CaptureTarget(
+                kind: .windowRegion(
+                    windowID: windowID,
+                    title: title,
+                    appName: appName,
+                    bundleID: bundleID,
+                    pid: pid,
+                    windowFrame: windowFrame,
+                    cropRect: localCrop
+                )
+            )
+        }
+
+        let center = CGPoint(x: cgRect.midX, y: cgRect.midY)
+        let matchedDisplay = snapshot.displays.first(where: { $0.sourceFrame.contains(center) }) ?? snapshot.displays.first
+        guard let matchedDisplay,
+              case let .display(displayID, name, displayFrame) = matchedDisplay.kind else {
+            return nil
+        }
+
+        let clipped = cgRect.intersection(displayFrame)
+        guard !clipped.isNull, clipped.width >= 24, clipped.height >= 24 else { return nil }
+        let localCrop = CGRect(
+            x: clipped.origin.x - displayFrame.origin.x,
+            y: clipped.origin.y - displayFrame.origin.y,
+            width: clipped.width,
+            height: clipped.height
+        )
+        return CaptureTarget(
+            kind: .displayRegion(
+                displayID: displayID,
+                name: name,
+                displayFrame: displayFrame,
+                cropRect: localCrop
+            )
+        )
+    }
+
+    // MARK: - Hover Highlighting (Window / App / Display modes)
+
     private func updateHighlight(at appKitMouse: NSPoint) {
         guard let snapshot else { return }
 
-        // Do not highlight underneath the HUD capsule when cursor is inside it.
         if let hudFrame = hudController?.window?.frame, hudFrame.contains(appKitMouse) {
             updateCursor(overHUD: true)
-            if lastRenderedTargetKey != nil {
+            if dragStartAppKit == nil && lastRenderedTargetKey != nil {
                 clearAllHighlights()
                 hoveredTarget = nil
                 lastRenderedTargetKey = nil
@@ -191,6 +361,10 @@ final class ScreenPickerCoordinator {
             return
         }
         updateCursor(overHUD: false)
+
+        if hudModel.mode == .region {
+            return
+        }
 
         let cgMouse = ShareableContentProvider.cgPoint(fromAppKit: appKitMouse)
 
@@ -248,13 +422,37 @@ final class ScreenPickerCoordinator {
                 hoveredTarget = nil
                 clearAllHighlights()
             }
+
+        case .region:
+            break
         }
     }
 
     private func renderHighlight(cgRects: [CGRect], primaryCGRect: CGRect, target: CaptureTarget) {
+        renderCustomHighlight(
+            cgRects: cgRects,
+            primaryCGRect: primaryCGRect,
+            cornerRadius: target.mode == .display ? 16 : 12,
+            title: target.displayTitle,
+            subtitle: target.subtitle,
+            modeLabel: target.mode.label,
+            appIcon: target.appIcon,
+            isLiveDragging: false
+        )
+    }
+
+    private func renderCustomHighlight(
+        cgRects: [CGRect],
+        primaryCGRect: CGRect,
+        cornerRadius: CGFloat,
+        title: String,
+        subtitle: String,
+        modeLabel: String,
+        appIcon: NSImage?,
+        isLiveDragging: Bool
+    ) {
         let primaryAppKit = ShareableContentProvider.appKitRect(fromCG: primaryCGRect)
         let primaryMidAppKit = NSPoint(x: primaryAppKit.midX, y: primaryAppKit.midY)
-        let cornerRadius: CGFloat = target.mode == .display ? 16 : 12
 
         for overlay in overlayWindows {
             let screenFrame = overlay.screenFrame
@@ -265,7 +463,6 @@ final class ScreenPickerCoordinator {
                 let intersection = appKitRect.intersection(screenFrame)
                 guard !intersection.isNull, intersection.width > 4, intersection.height > 4 else { continue }
 
-                // Convert AppKit global rect to SwiftUI top-left local coordinates within this overlay window.
                 let localX = intersection.origin.x - screenFrame.origin.x
                 let localY = screenFrame.maxY - intersection.maxY
                 let localRect = CGRect(
@@ -278,7 +475,7 @@ final class ScreenPickerCoordinator {
             }
 
             if localRegions.isEmpty {
-                overlay.update(state: HighlightOverlayState())
+                overlay.update(state: HighlightOverlayState(isLiveDragging: isLiveDragging))
             } else {
                 var badgeCenter: CGPoint?
                 if screenFrame.contains(primaryMidAppKit) {
@@ -292,10 +489,11 @@ final class ScreenPickerCoordinator {
                     state: HighlightOverlayState(
                         regions: localRegions,
                         primaryBadgeCenter: badgeCenter,
-                        title: target.displayTitle,
-                        subtitle: target.subtitle,
-                        modeLabel: target.mode.label,
-                        appIcon: target.appIcon
+                        title: title,
+                        subtitle: subtitle,
+                        modeLabel: modeLabel,
+                        appIcon: appIcon,
+                        isLiveDragging: isLiveDragging
                     )
                 )
             }
@@ -348,6 +546,7 @@ final class ScreenPickerCoordinator {
         snapshot = nil
         hoveredTarget = nil
         lastRenderedTargetKey = nil
+        dragStartAppKit = nil
         AppState.shared.isPickerActive = false
     }
 }
