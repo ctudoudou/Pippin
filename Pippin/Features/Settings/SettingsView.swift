@@ -49,7 +49,7 @@ struct SettingsView: View {
             Divider()
                 .overlay(Color.primary.opacity(0.08))
 
-            // Tight grouped form hugging exact content height
+            // Grouped form with exact compact height per tab (zero dead space, zero Auto Layout conflicts)
             Group {
                 switch selectedTab {
                 case .general:
@@ -60,7 +60,7 @@ struct SettingsView: View {
                     permissionsForm
                 }
             }
-            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
 
             Divider()
                 .overlay(Color.primary.opacity(0.08))
@@ -70,7 +70,7 @@ struct SettingsView: View {
                 .padding(.horizontal, 16)
                 .padding(.vertical, 10)
         }
-        .frame(width: 452)
+        .frame(width: 452, height: 368)
         .background(Color(nsColor: .windowBackgroundColor))
         .onAppear {
             permissions.refresh()
@@ -162,7 +162,6 @@ struct SettingsView: View {
             }
         }
         .formStyle(.grouped)
-        .scrollDisabled(true)
         .scrollContentBackground(.hidden)
     }
 
@@ -201,7 +200,6 @@ struct SettingsView: View {
             }
         }
         .formStyle(.grouped)
-        .scrollDisabled(true)
         .scrollContentBackground(.hidden)
     }
 
@@ -255,7 +253,6 @@ struct SettingsView: View {
             }
         }
         .formStyle(.grouped)
-        .scrollDisabled(true)
         .scrollContentBackground(.hidden)
     }
 
