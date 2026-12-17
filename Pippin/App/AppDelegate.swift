@@ -67,6 +67,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         )
 
         let hostingController = NSHostingController(rootView: contentView)
+        hostingController.sizingOptions = [.preferredContentSize]
         let window = NSWindow(contentViewController: hostingController)
         window.title = "Pippin"
         window.titleVisibility = .hidden
