@@ -1,71 +1,90 @@
 <div align="center">
 
+<img src="docs/assets/icon.png" width="96" height="96" alt="Pippin Icon" />
+
 # Pippin
 
-**Floating Picture-in-Picture for any window, app, or display on macOS 15+.**
+**Floating Picture-in-Picture for any window, app, display, or region on macOS 15+.**
+
+[![macOS 15+](https://img.shields.io/badge/macOS-15.0%2B-0A84FF?style=flat-square&logo=apple&logoColor=white)](https://github.com/ctudoudou/Pippin/releases)
+[![Universal](https://img.shields.io/badge/Arch-Universal%20(arm64%20%2B%20x86__64)-5856D6?style=flat-square)](https://github.com/ctudoudou/Pippin/releases)
+[![Swift 6](https://img.shields.io/badge/Swift-6.0-F05138?style=flat-square&logo=swift&logoColor=white)](https://swift.org)
+[![Release](https://img.shields.io/github/v/release/ctudoudou/Pippin?style=flat-square&color=30D158)](https://github.com/ctudoudou/Pippin/releases/latest)
+[![License: MIT](https://img.shields.io/badge/License-MIT-gray?style=flat-square)](LICENSE)
 
 [English](README.md) · [繁體中文](README.zh-TW.md) · [简体中文](README.zh-CN.md)
+
+<br />
+
+<img src="docs/assets/pippin-demo.gif" width="840" alt="Pippin Demo Animation — Highlight, Pin, and Follow Across Spaces" />
+
+*Press `⌥⌘P` to highlight any window, pin it into a floating Picture-in-Picture overlay, and keep watching live progress as you swipe to another Space.*
 
 </div>
 
 ---
 
-Pippin lets you pin any live **window**, **application**, or **display** into a clean, hardware-accelerated Picture-in-Picture (PiP) overlay that stays visible across Spaces and full-screen apps. Keep an eye on terminal builds, AI agent progress, web dashboards, or videos while working in another desktop.
+## Why Pippin?
+
+When working across multiple macOS Spaces or full-screen apps, you constantly need to keep an eye on something running elsewhere — terminal builds, AI agent progress, live logs, dashboards, or videos.
+
+**Pippin** turns any live **window**, **application**, **display**, or **cropped region** into an ultra-lightweight, zero-copy GPU floating overlay that follows you across every Space and full-screen app.
 
 ## Features
 
-- **Screenshot-Style Hover Highlight Picker** — Press `⌥⌘P` (customizable) from anywhere to highlight windows, applications, or displays right under your cursor. Click once to pin.
-- **Floating Glass HUD & Cross-Space Search** — Switch between `Window` (`1`), `App` (`2`), and `Display` (`3`), or press `Tab` to search and pick windows from other Spaces without switching desktops.
-- **Multiple Simultaneous PiP Windows** — Pin as many live overlays as you need; new PiP windows automatically arrange into non-overlapping corners.
-- **Always Visible Across Spaces & Full-Screen** — Hardware-accelerated `ScreenCaptureKit` + `AVSampleBufferDisplayLayer` rendering keeps text razor-sharp and video smooth on Retina displays.
-- **Clean, Distraction-Free Controls** — Borderless rounded overlays with hover-only glass controls:
-  - **Double-click** (or click Jump) to jump straight back to the source window
-  - **Pause / Freeze** a frame to inspect terminal output or logs
-  - **Opacity toggle** (`100%` → `65%` → `35%`)
-  - **Aspect-ratio locked resizing** and gentle **edge snapping**
-  - **Right-click context menu** for quick actions
-- **Invisible by Default** — Runs silently in the background via global shortcut with no Dock icon and an **optional** Menu Bar icon toggle in Settings.
+| Feature | Details |
+| --- | --- |
+| **Spotlight Hover Picker** | Press `⌥⌘P` (customizable) from anywhere to highlight windows, apps, or displays under your cursor with a native frosted-glass HUD. |
+| **Drag-to-Crop Region (`4`)** | Drag any rectangle on screen to pin just a portion of an app (e.g. terminal tail or progress bar) — automatically tracks the window even if moved or on another Space. |
+| **Cross-Space Search (`Tab`)** | Browse and search windows across **all Spaces** without switching desktops. |
+| **Multiple PiP Overlays** | Pin as many live overlays simultaneously as you need; new windows auto-arrange in corners without overlapping. |
+| **Zero-Copy `IOSurface` Engine** | Direct GPU `IOSurface → CALayer` rendering with adaptive Retina resolution — razor-sharp text, smooth video, minimal CPU & memory. |
+| **Effortless Controls** | Drag anywhere to move, smooth aspect-locked bottom-right resize grip, gentle edge snapping, opacity toggle (`100% / 65% / 35%`), pause/freeze frame, right-click menu, and **double-click to jump back** to the source window. |
+| **Invisible by Default** | No Dock icon, optional Menu Bar icon in Settings — lives quietly via global shortcut. |
+| **9 Languages Built-In** | English, 简体中文, 繁體中文, 日本語, 한국어, Deutsch, Français, Español, Português — instant hot-switching without restart. |
 
-## Requirements
+## Download
 
-- **macOS 15.0 (Sequoia)** or later
-- **Xcode 16+** (to build from source)
+Grab the latest pre-built macOS app from [**GitHub Releases**](https://github.com/ctudoudou/Pippin/releases/latest):
 
-## Building from Source
+- **`Pippin-v0.2.0-universal.zip`** *(Recommended)* — Native Universal binary for Apple Silicon & Intel Macs
+- **`Pippin-v0.2.0-arm64.zip`** — Apple Silicon (M1 / M2 / M3 / M4+)
+- **`Pippin-v0.2.0-x86_64.zip`** — Intel Mac
 
-```bash
-git clone git@github.com:ctudoudou/Pippin.git
-cd Pippin
-
-# Optional: regenerate Xcode project from project.yml (requires xcodegen)
-xcodegen generate
-
-# Build with xcodebuild
-xcodebuild -project Pippin.xcodeproj -scheme Pippin -configuration Debug build
-```
-
-Or simply open `Pippin.xcodeproj` in Xcode and press `⌘R`.
+> **First Launch Note:** Because public releases are currently ad-hoc signed, unzip `Pippin.app` into `/Applications` and run `xattr -cr /Applications/Pippin.app` if macOS Gatekeeper prompts on first launch.
 
 ## Keyboard Shortcuts
 
 | Action | Shortcut |
 | --- | --- |
-| Activate / Cancel Picker | `⌥⌘P` (customizable in Settings) |
-| Switch to Window / App / Display mode | `1` / `2` / `3` |
-| Toggle All Spaces searchable list | `Tab` |
+| Activate / Cancel Picker | `⌥⌘P` *(customizable in Settings)* |
+| Switch mode: Window / App / Display / Region | `1` / `2` / `3` / `4` |
+| Toggle **All Spaces** searchable list | `Tab` |
 | Cancel Picker | `Esc` or Right-click |
 | Jump back to source window | Double-click PiP window |
 
-## Permissions
+## Building from Source
 
-- **Screen Recording (Required)** — Used by `ScreenCaptureKit` to capture live frames of your selected window, application, or display.
-- **Accessibility (Optional)** — Enables raising a specific window when double-clicking a PiP overlay for multi-window apps. Without it, Pippin gracefully falls back to activating the owning application.
+Requires **macOS 15.0 (Sequoia)+** and **Xcode 16+**.
 
-## Architecture
+```bash
+git clone https://github.com/ctudoudou/Pippin.git
+cd Pippin
 
-- **Swift 6 + SwiftUI + AppKit** targeting macOS 15.0+
-- **ScreenCaptureKit** + **AVSampleBufferDisplayLayer** for low-overhead, Retina-crisp video streaming
-- **Carbon `RegisterEventHotKey`** for global shortcut activation without requiring Accessibility or Input Monitoring permissions
+# Optional: regenerate Pippin.xcodeproj from project.yml (requires xcodegen)
+xcodegen generate
+
+# Build Universal Release binary (arm64 + x86_64)
+xcodebuild -project Pippin.xcodeproj -scheme Pippin -configuration Release ONLY_ACTIVE_ARCH=NO ARCHS="arm64 x86_64" build
+```
+
+Or open `Pippin.xcodeproj` in Xcode and press `⌘R`.
+
+## Permissions & Notes
+
+- **Screen Recording (Required)** — Used by `ScreenCaptureKit` to capture live frames.
+- **Accessibility (Optional)** — Enables raising the exact window of multi-window apps on double-click.
+- **Safari & DRM Video** — macOS suspends hardware video compositing for Safari windows on inactive Spaces (and blocks DRM streams). Pippin automatically preserves the last valid frame instead of flashing black until you return.
 
 ## License
 
