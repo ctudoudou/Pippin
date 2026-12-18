@@ -12,7 +12,7 @@
 [![Release](https://img.shields.io/github/v/release/ctudoudou/Pippin?style=flat-square&color=30D158)](https://github.com/ctudoudou/Pippin/releases/latest)
 [![License: MIT](https://img.shields.io/badge/License-MIT-gray?style=flat-square)](LICENSE)
 
-[官方网站](https://pippin-web.potato-cao20.workers.dev) · [English](README.md) · [繁體中文](README.zh-TW.md) · [简体中文](README.zh-CN.md)
+[官方网站](https://pippin.tdzero.com) · [English](README.md) · [繁體中文](README.zh-TW.md) · [简体中文](README.zh-CN.md)
 
 <br />
 
