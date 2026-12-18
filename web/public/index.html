@@ -12,15 +12,18 @@
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
-  <div class="ambient-bg" aria-hidden="true">
-    <div class="orb orb-1"></div>
-    <div class="orb orb-2"></div>
-    <div class="orb orb-3"></div>
+  <!-- Luminous Iridescent Daylight Mesh -->
+  <div class="ambient-canvas" aria-hidden="true">
+    <div class="mesh mesh-sky"></div>
+    <div class="mesh mesh-iris"></div>
+    <div class="mesh mesh-mint"></div>
+    <div class="mesh mesh-peach"></div>
+    <div class="grain-overlay"></div>
   </div>
 
-  <!-- Floating Glass Navbar -->
+  <!-- Floating Liquid Glass Navbar -->
   <header class="nav-wrap">
-    <nav class="nav glass">
+    <nav class="nav liquid-glass">
       <a href="#" class="brand">
         <img src="assets/icon.png" alt="Pippin" class="brand-icon" />
         <span class="brand-name">Pippin</span>
@@ -35,7 +38,8 @@
       </div>
 
       <div class="nav-actions">
-        <div class="lang-switch" role="group" aria-label="Language">
+        <div class="segmented-pill lang-switch" id="langSwitch" role="group" aria-label="Language">
+          <div class="seg-indicator" id="langIndicator"></div>
           <button type="button" class="lang-btn active" data-lang="en">EN</button>
           <button type="button" class="lang-btn" data-lang="zh-CN">简</button>
           <button type="button" class="lang-btn" data-lang="zh-TW">繁</button>
@@ -48,168 +52,210 @@
   <main>
     <!-- Hero Section -->
     <section class="hero">
-      <div class="hero-pill glass">
+      <div class="hero-pill liquid-glass hero-stagger" style="--delay: 0ms">
         <span class="pill-dot"></span>
         <span data-i18n="heroBadge">macOS 15+ · Universal (Apple Silicon & Intel) · Free & Open Source</span>
       </div>
 
-      <h1 class="hero-title" data-i18n="heroTitle">Pin any window.<br />Watch it anywhere.</h1>
+      <h1 class="hero-title hero-stagger" style="--delay: 90ms" data-i18n="heroTitle">
+        Pin any window.<br /><span class="gradient-ink">Watch it anywhere.</span>
+      </h1>
 
-      <p class="hero-subtitle" data-i18n="heroSubtitle">
+      <p class="hero-subtitle hero-stagger" style="--delay: 170ms" data-i18n="heroSubtitle">
         Turn any live window, app, display, or cropped region into a zero-copy floating Picture-in-Picture overlay that follows you across Spaces and full-screen apps.
       </p>
 
-      <div class="hero-cta">
+      <div class="hero-cta hero-stagger" style="--delay: 240ms">
         <a href="https://github.com/ctudoudou/Pippin/releases/download/v0.2.0/Pippin-v0.2.0-universal.zip" class="btn-primary">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
           <span data-i18n="ctaDownload">Download for macOS</span>
           <span class="btn-meta">v0.2.0</span>
         </a>
-        <a href="https://github.com/ctudoudou/Pippin" target="_blank" rel="noopener" class="btn-secondary glass">
+        <a href="https://github.com/ctudoudou/Pippin" target="_blank" rel="noopener" class="btn-secondary liquid-glass">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M12 0C5.37 0 0 5.37 0 12c0 5.31 3.435 9.795 8.205 11.385.6.105.825-.255.825-.57 0-.285-.015-1.23-.015-2.235-3.015.555-3.795-.735-4.035-1.41-.135-.345-.72-1.41-1.23-1.695-.42-.225-1.02-.78-.015-.795.945-.015 1.62.87 1.845 1.23 1.08 1.815 2.805 1.305 3.495.99.105-.78.42-1.305.765-1.605-2.67-.3-5.46-1.335-5.46-5.925 0-1.305.465-2.385 1.23-3.225-.12-.3-.54-1.53.12-3.18 0 0 1.005-.315 3.3 1.23.96-.27 1.98-.405 3-.405s2.04.135 3 .405c2.295-1.56 3.3-1.23 3.3-1.23.66 1.65.24 2.88.12 3.18.765.84 1.23 1.905 1.23 3.225 0 4.605-2.805 5.625-5.475 5.925.435.375.81 1.095.81 2.22 0 1.605-.015 2.895-.015 3.3 0 .315.225.69.825.57A12.02 12.02 0 0 0 24 12c0-6.63-5.37-12-12-12z"/></svg>
           <span data-i18n="ctaGitHub">View on GitHub</span>
         </a>
       </div>
 
-      <!-- Interactive macOS Desktop Simulator -->
-      <div class="stage-shell">
+      <!-- Interactive Spring-Choreographed macOS Stage -->
+      <div class="stage-shell hero-stagger" style="--delay: 320ms">
         <div class="stage-controls">
           <div class="stage-hint">
-            <span class="pulse-dot"></span>
-            <span data-i18n="stageHint">Interactive preview — drag the PiP window or switch Spaces below</span>
+            <span class="pulse-dot" id="autoDot"></span>
+            <span id="stageStatusText" data-i18n="stageHint">Live interactive choreography — drag the PiP, switch modes, or swipe Spaces</span>
           </div>
-          <div class="space-switcher glass" role="group">
-            <button type="button" class="space-btn active" data-space="1" data-i18n="desktop1">Desktop 1</button>
-            <button type="button" class="space-btn" data-space="2" data-i18n="desktop2">Desktop 2</button>
-            <button type="button" class="space-btn" data-space="gif" data-i18n="watchGif">Auto Demo</button>
+
+          <div class="stage-control-right">
+            <button type="button" class="auto-tour-btn liquid-glass active" id="autoTourBtn">
+              <span class="tour-dot"></span>
+              <span data-i18n="autoTour">Auto Tour</span>
+            </button>
+            <div class="segmented-pill space-switcher" id="spaceSwitcher" role="group">
+              <div class="seg-indicator" id="spaceIndicator"></div>
+              <button type="button" class="space-btn active" data-space="1" data-i18n="desktop1">Desktop 1</button>
+              <button type="button" class="space-btn" data-space="2" data-i18n="desktop2">Desktop 2</button>
+            </div>
           </div>
         </div>
 
-        <div class="macos-stage" id="macosStage">
-          <!-- Auto-demo H.264 video layer (toggled when user clicks Auto Demo) -->
-          <div class="gif-overlay" id="gifOverlay">
-            <video src="assets/pippin-demo.mp4" autoplay loop muted playsinline style="width:100%;height:100%;object-fit:cover;"></video>
-          </div>
-
-          <!-- Interactive macOS Menu Bar -->
-          <div class="mac-menubar">
-            <div class="menubar-left">
-              <span class="apple-glyph"></span>
-              <strong>Finder</strong>
-              <span>File</span>
-              <span>Edit</span>
-              <span>View</span>
+        <div class="stage-perspective" id="stagePerspective">
+          <div class="macos-stage" id="macosStage">
+            <!-- Luminous Daylight macOS Wallpaper -->
+            <div class="mac-wallpaper" id="macWallpaper">
+              <div class="wall-wave wave-1"></div>
+              <div class="wall-wave wave-2"></div>
+              <div class="wall-wave wave-3"></div>
             </div>
-            <div class="menubar-center" id="spaceLabel">Desktop 1</div>
-            <div class="menubar-right">
-              <span class="menubar-hotkey">⌥⌘P</span>
-              <span>Thu 23:28</span>
-            </div>
-          </div>
 
-          <!-- Sliding Spaces Track -->
-          <div class="spaces-track" id="spacesTrack">
-            <!-- Space 1 -->
-            <div class="space-pane space-1">
-              <div class="mock-window mock-terminal">
-                <div class="win-bar">
-                  <div class="traffic"><i></i><i></i><i></i></div>
-                  <span>Terminal — swift build</span>
-                </div>
-                <div class="win-body mono">
-                  <div class="t-cmd">$ xcodebuild -scheme Pippin -configuration Release</div>
-                  <div class="t-ok">✓ Compiling CaptureEngine.swift (IOSurface)</div>
-                  <div class="t-ok">✓ Compiling ScreenPickerCoordinator.swift</div>
-                  <div class="t-ok">✓ Linking arm64 + x86_64 Universal binary</div>
-                  <div class="t-run" id="termStatus1">▸ Building Swift modules… 64%</div>
-                  <div class="t-progress"><div class="t-progress-bar" id="termBar1"></div></div>
-                </div>
+            <!-- Translucent Light Menu Bar -->
+            <div class="mac-menubar">
+              <div class="menubar-left">
+                <span class="apple-glyph"></span>
+                <strong>Finder</strong>
+                <span>File</span>
+                <span>Edit</span>
+                <span>View</span>
+                <span>Window</span>
               </div>
-
-              <div class="mock-window mock-editor">
-                <div class="win-bar">
-                  <div class="traffic"><i></i><i></i><i></i></div>
-                  <span>Xcode — Pippin.xcodeproj</span>
-                </div>
-                <div class="win-body editor-layout">
-                  <div class="editor-side">
-                    <div class="sk-line active"></div>
-                    <div class="sk-line"></div>
-                    <div class="sk-line short"></div>
-                    <div class="sk-line"></div>
-                  </div>
-                  <div class="editor-main">
-                    <div class="sk-card"></div>
-                    <div class="sk-line wide"></div>
-                    <div class="sk-line"></div>
-                    <div class="sk-line mid"></div>
-                    <div class="sk-line short"></div>
-                  </div>
-                </div>
+              <div class="menubar-center" id="spaceLabel">Desktop 1</div>
+              <div class="menubar-right">
+                <span class="menubar-hotkey" id="menubarHotkey">⌥⌘P</span>
+                <span>Fri 22:45</span>
               </div>
             </div>
 
-            <!-- Space 2 -->
-            <div class="space-pane space-2">
-              <div class="mock-window mock-design">
-                <div class="win-bar">
-                  <div class="traffic"><i></i><i></i><i></i></div>
-                  <span>Figma — Product Design (Full-Screen Space 2)</span>
-                </div>
-                <div class="win-body design-layout">
-                  <div class="design-side">
-                    <div class="sk-line active purple"></div>
-                    <div class="sk-line"></div>
-                    <div class="sk-line short"></div>
-                    <div class="sk-line"></div>
-                    <div class="sk-line mid"></div>
+            <!-- Sliding Spaces Track with Depth Parallax -->
+            <div class="spaces-track" id="spacesTrack">
+              <!-- Space 1 -->
+              <div class="space-pane space-1">
+                <div class="mock-window mock-terminal" id="mockTerminal">
+                  <div class="win-bar">
+                    <div class="traffic"><i></i><i></i><i></i></div>
+                    <span>Terminal — swift build</span>
                   </div>
-                  <div class="design-canvas">
-                    <div class="canvas-hero">
-                      <div class="canvas-badge"></div>
-                      <div class="canvas-title"></div>
-                      <div class="canvas-sub"></div>
+                  <div class="win-body mono">
+                    <div class="t-cmd">$ xcodebuild -scheme Pippin -configuration Release</div>
+                    <div class="t-ok">✓ Compiling CaptureEngine.swift (IOSurface)</div>
+                    <div class="t-ok">✓ Compiling ScreenPickerCoordinator.swift</div>
+                    <div class="t-ok">✓ Linking arm64 + x86_64 Universal binary</div>
+                    <div class="t-run" id="termStatus1">▸ Optimizing Swift modules… 64%</div>
+                    <div class="t-progress"><div class="t-progress-bar" id="termBar1"></div></div>
+                  </div>
+                </div>
+
+                <div class="mock-window mock-editor" id="mockEditor">
+                  <div class="win-bar">
+                    <div class="traffic"><i></i><i></i><i></i></div>
+                    <span>Xcode — Pippin.xcodeproj</span>
+                  </div>
+                  <div class="win-body editor-layout">
+                    <div class="editor-side">
+                      <div class="sk-line active"></div>
+                      <div class="sk-line"></div>
+                      <div class="sk-line short"></div>
+                      <div class="sk-line"></div>
+                      <div class="sk-line mid"></div>
                     </div>
-                    <div class="canvas-grid">
-                      <div class="canvas-tile"></div>
-                      <div class="canvas-tile"></div>
-                      <div class="canvas-tile"></div>
+                    <div class="editor-main">
+                      <div class="sk-card">
+                        <div class="sk-pill"></div>
+                        <div class="sk-line wide"></div>
+                        <div class="sk-line mid"></div>
+                      </div>
+                      <div class="sk-line wide"></div>
+                      <div class="sk-line"></div>
+                      <div class="sk-line short"></div>
                     </div>
                   </div>
                 </div>
               </div>
-            </div>
-          </div>
 
-          <!-- Draggable Floating PiP Overlay (stays pinned across Space 1 & Space 2!) -->
-          <div class="floating-pip" id="floatingPip">
-            <div class="pip-header">
-              <div class="pip-badge">
-                <span class="pip-live-dot" id="pipLiveDot"></span>
-                <span>Terminal — swift build</span>
+              <!-- Space 2 -->
+              <div class="space-pane space-2">
+                <div class="mock-window mock-design">
+                  <div class="win-bar">
+                    <div class="traffic"><i></i><i></i><i></i></div>
+                    <span>Figma — Product Design (Desktop 2)</span>
+                  </div>
+                  <div class="win-body design-layout">
+                    <div class="design-side">
+                      <div class="sk-line active iris"></div>
+                      <div class="sk-line"></div>
+                      <div class="sk-line short"></div>
+                      <div class="sk-line"></div>
+                      <div class="sk-line mid"></div>
+                    </div>
+                    <div class="design-canvas">
+                      <div class="canvas-hero">
+                        <div class="canvas-badge"></div>
+                        <div class="canvas-title"></div>
+                        <div class="canvas-sub"></div>
+                      </div>
+                      <div class="canvas-grid">
+                        <div class="canvas-tile"></div>
+                        <div class="canvas-tile"></div>
+                        <div class="canvas-tile"></div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
               </div>
-              <span class="pip-drag-hint" data-i18n="pipDragHint">Drag me</span>
             </div>
-            <div class="pip-screen mono">
-              <div class="t-cmd">$ xcodebuild -scheme Pippin</div>
-              <div class="t-ok">✓ IOSurface zero-copy pipeline</div>
-              <div class="t-ok">✓ Universal arm64 + x86_64</div>
-              <div class="t-run" id="pipStatus">▸ Building Swift modules… 64%</div>
-              <div class="t-progress"><div class="t-progress-bar" id="pipBar"></div></div>
-            </div>
-            <div class="pip-controls">
-              <button type="button" id="pipPauseBtn" title="Pause / Resume">⏸</button>
-              <button type="button" id="pipOpacityBtn" title="Cycle Opacity">◐</button>
-              <button type="button" id="pipSnapBtn" title="Switch Space">⇄</button>
-            </div>
-          </div>
 
-          <!-- Interactive Bottom Glass HUD preview -->
-          <div class="hud-bar glass" id="hudBar">
-            <button type="button" class="hud-pill active" data-mode="window"><span data-i18n="modeWindow">Window</span><kbd>1</kbd></button>
-            <button type="button" class="hud-pill" data-mode="app"><span data-i18n="modeApp">App</span><kbd>2</kbd></button>
-            <button type="button" class="hud-pill" data-mode="display"><span data-i18n="modeDisplay">Display</span><kbd>3</kbd></button>
-            <button type="button" class="hud-pill" data-mode="region"><span data-i18n="modeRegion">Region</span><kbd>4</kbd></button>
+            <!-- Spotlight Dim & Highlight Ring Layer -->
+            <div class="spotlight-layer" id="spotlightLayer">
+              <div class="spotlight-frame" id="spotlightFrame">
+                <div class="spotlight-badge" id="spotlightBadge">
+                  <strong id="spotlightTitle">Terminal · Window</strong>
+                  <span id="spotlightSub" data-i18n="clickToPin">Click to pin</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Floating Hotkey Press Toast -->
+            <div class="hotkey-toast" id="hotkeyToast">
+              <kbd>⌥</kbd><kbd>⌘</kbd><kbd>P</kbd>
+            </div>
+
+            <!-- Animated Ghost Cursor for Auto Tour -->
+            <div class="ghost-cursor" id="ghostCursor" aria-hidden="true">
+              <svg width="20" height="24" viewBox="0 0 20 24" fill="none">
+                <path d="M2 2L2 19L6.5 14.5L10.5 22L13.2 20.6L9.2 13.1L15.5 13.1L2 2Z" fill="#0f172a" stroke="#ffffff" stroke-width="1.6" stroke-linejoin="round"/>
+              </svg>
+              <span class="cursor-ripple" id="cursorRipple"></span>
+            </div>
+
+            <!-- Draggable Floating PiP Overlay -->
+            <div class="floating-pip" id="floatingPip">
+              <div class="pip-header">
+                <div class="pip-badge">
+                  <span class="pip-live-dot" id="pipLiveDot"></span>
+                  <span id="pipTitle">Terminal — swift build</span>
+                </div>
+                <span class="pip-drag-hint" data-i18n="pipDragHint">Drag me</span>
+              </div>
+              <div class="pip-screen mono" id="pipScreen">
+                <div class="t-cmd">$ xcodebuild -scheme Pippin</div>
+                <div class="t-ok">✓ IOSurface zero-copy pipeline</div>
+                <div class="t-ok">✓ Universal arm64 + x86_64</div>
+                <div class="t-run" id="pipStatus">▸ Optimizing Swift modules… 64%</div>
+                <div class="t-progress"><div class="t-progress-bar" id="pipBar"></div></div>
+              </div>
+              <div class="pip-controls">
+                <button type="button" id="pipPauseBtn" title="Pause / Resume">⏸</button>
+                <button type="button" id="pipOpacityBtn" title="Cycle Opacity">◐</button>
+                <button type="button" id="pipSnapBtn" title="Switch Space">⇄</button>
+              </div>
+            </div>
+
+            <!-- Interactive Floating Glass HUD with Sliding Pill -->
+            <div class="hud-bar segmented-pill" id="hudBar">
+              <div class="seg-indicator hud-indicator" id="hudIndicator"></div>
+              <button type="button" class="hud-pill active" data-mode="window"><span data-i18n="modeWindow">Window</span><kbd>1</kbd></button>
+              <button type="button" class="hud-pill" data-mode="app"><span data-i18n="modeApp">App</span><kbd>2</kbd></button>
+              <button type="button" class="hud-pill" data-mode="display"><span data-i18n="modeDisplay">Display</span><kbd>3</kbd></button>
+              <button type="button" class="hud-pill" data-mode="region"><span data-i18n="modeRegion">Region</span><kbd>4</kbd></button>
+            </div>
           </div>
         </div>
       </div>
@@ -217,21 +263,23 @@
 
     <!-- Bento Features Grid -->
     <section class="section" id="features">
-      <div class="section-head">
+      <div class="section-head reveal">
         <span class="eyebrow" data-i18n="featuresEyebrow">Crafted for macOS 15+</span>
         <h2 data-i18n="featuresTitle">Everything you need. Zero clutter.</h2>
       </div>
 
       <div class="bento-grid">
-        <article class="bento-card glass span-2">
+        <article class="bento-card liquid-glass span-2 reveal" style="--reveal-delay: 0ms">
+          <div class="card-glow"></div>
           <div class="card-icon blue">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="16" rx="3"/><rect x="12" y="11" width="7" height="6" rx="1.5" fill="currentColor" fill-opacity="0.25"/></svg>
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="16" rx="3"/><rect x="12" y="11" width="7" height="6" rx="1.5" fill="currentColor" fill-opacity="0.2"/></svg>
           </div>
           <h3 data-i18n="f1Title">Spotlight Hover Highlight Picker</h3>
           <p data-i18n="f1Desc">Press ⌥⌘P from anywhere to dim the background and spotlight windows, apps, or displays right under your cursor. Click once to pin.</p>
         </article>
 
-        <article class="bento-card glass">
+        <article class="bento-card liquid-glass reveal" style="--reveal-delay: 70ms">
+          <div class="card-glow"></div>
           <div class="card-icon cyan">
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 2v14a2 2 0 0 0 2 2h14"/><path d="M18 22V8a2 2 0 0 0-2-2H2"/></svg>
           </div>
@@ -239,24 +287,27 @@
           <p data-i18n="f2Desc">Press 4 and drag any rectangle to watch just a terminal tail or progress bar. Stays bound to the window even when moved or on another Space.</p>
         </article>
 
-        <article class="bento-card glass">
-          <div class="card-icon green">
+        <article class="bento-card liquid-glass reveal" style="--reveal-delay: 140ms">
+          <div class="card-glow"></div>
+          <div class="card-icon mint">
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
           </div>
           <h3 data-i18n="f3Title">Zero-Copy IOSurface</h3>
           <p data-i18n="f3Desc">Direct GPU IOSurface → CALayer streaming with adaptive Retina resolution. Razor-sharp text, smooth video, and ultra-low power.</p>
         </article>
 
-        <article class="bento-card glass">
-          <div class="card-icon purple">
+        <article class="bento-card liquid-glass reveal" style="--reveal-delay: 210ms">
+          <div class="card-glow"></div>
+          <div class="card-icon iris">
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="6" width="14" height="12" rx="2"/><path d="M8 6V4a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-2"/></svg>
           </div>
           <h3 data-i18n="f4Title">Multi-PiP & Cross-Space Search</h3>
           <p data-i18n="f4Desc">Pin multiple overlays simultaneously with smart corner placement, or press Tab to search windows across all Spaces without switching desktops.</p>
         </article>
 
-        <article class="bento-card glass">
-          <div class="card-icon amber">
+        <article class="bento-card liquid-glass reveal" style="--reveal-delay: 280ms">
+          <div class="card-glow"></div>
+          <div class="card-icon coral">
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
           </div>
           <h3 data-i18n="f5Title">Invisible by Default · 9 Languages</h3>
@@ -267,12 +318,12 @@
 
     <!-- Shortcuts Section -->
     <section class="section" id="shortcuts">
-      <div class="section-head">
+      <div class="section-head reveal">
         <span class="eyebrow" data-i18n="shortcutsEyebrow">Keyboard-First Flow</span>
         <h2 data-i18n="shortcutsTitle">Muscle memory in seconds.</h2>
       </div>
 
-      <div class="shortcuts-grid glass">
+      <div class="shortcuts-grid liquid-glass reveal">
         <div class="shortcut-row">
           <span data-i18n="scActivate">Activate / Cancel Picker</span>
           <div class="keys"><kbd>⌥</kbd><kbd>⌘</kbd><kbd>P</kbd></div>
@@ -294,7 +345,7 @@
 
     <!-- Download Section -->
     <section class="section" id="download">
-      <div class="download-box glass">
+      <div class="download-box liquid-glass reveal">
         <img src="assets/icon.png" alt="Pippin" class="dl-icon" />
         <h2 data-i18n="dlTitle">Ready to pin your workflow?</h2>
         <p data-i18n="dlSubtitle">Native Swift 6 app for macOS 15.0 (Sequoia) and later. Free and open source under MIT.</p>

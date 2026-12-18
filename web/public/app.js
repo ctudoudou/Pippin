@@ -1,4 +1,4 @@
-// Multilingual content (EN / zh-CN / zh-TW)
+// Multilingual dictionary (EN / zh-CN / zh-TW)
 const i18n = {
   en: {
     navFeatures: "Features",
@@ -6,15 +6,16 @@ const i18n = {
     navDownload: "Download",
     navGet: "Download",
     heroBadge: "macOS 15+ · Universal (Apple Silicon & Intel) · Free & Open Source",
-    heroTitle: "Pin any window.<br />Watch it anywhere.",
+    heroTitle: "Pin any window.<br /><span class=\"gradient-ink\">Watch it anywhere.</span>",
     heroSubtitle: "Turn any live window, app, display, or cropped region into a zero-copy floating Picture-in-Picture overlay that follows you across Spaces and full-screen apps.",
     ctaDownload: "Download for macOS",
     ctaGitHub: "View on GitHub",
-    stageHint: "Interactive preview — drag the PiP window or switch Spaces below",
+    stageHint: "Live interactive choreography — drag the PiP, switch modes, or swipe Spaces",
+    autoTour: "Auto Tour",
     desktop1: "Desktop 1",
     desktop2: "Desktop 2",
-    watchGif: "Auto Demo",
     pipDragHint: "Drag me",
+    clickToPin: "Click to pin",
     modeWindow: "Window",
     modeApp: "App",
     modeDisplay: "Display",
@@ -51,15 +52,16 @@ const i18n = {
     navDownload: "下载",
     navGet: "立即下载",
     heroBadge: "macOS 15+ · Universal 通用双架构 · 免费开源",
-    heroTitle: "任意窗口，<br />随时画中画。",
+    heroTitle: "任意窗口，<br /><span class=\"gradient-ink\">随时画中画。</span>",
     heroSubtitle: "将任意实时窗口、应用、屏幕或局部区域变成零拷贝 GPU 悬浮画中画，切换桌面或进入全屏应用依然一目了然。",
     ctaDownload: "下载 macOS 版",
     ctaGitHub: "查看 GitHub",
-    stageHint: "可交互预览 — 试试拖动右下角画中画，或切换桌面 1 / 桌面 2",
+    stageHint: "实时交互演示 — 可拖动悬浮画中画、切换模式或体验桌面滑动",
+    autoTour: "自动演示",
     desktop1: "桌面 1",
     desktop2: "桌面 2",
-    watchGif: "自动演示",
     pipDragHint: "可拖动",
+    clickToPin: "点击钉住",
     modeWindow: "窗口",
     modeApp: "应用",
     modeDisplay: "屏幕",
@@ -96,15 +98,16 @@ const i18n = {
     navDownload: "下載",
     navGet: "立即下載",
     heroBadge: "macOS 15+ · Universal 通用雙架構 · 免費開源",
-    heroTitle: "任意視窗，<br />隨時畫中畫。",
+    heroTitle: "任意視窗，<br /><span class=\"gradient-ink\">隨時畫中畫。</span>",
     heroSubtitle: "將任意即時視窗、應用程式、螢幕或局部區域變成零拷貝 GPU 懸浮畫中畫，切換桌面或全螢幕應用依然一目了然。",
     ctaDownload: "下載 macOS 版",
     ctaGitHub: "前往 GitHub",
-    stageHint: "互動預覽 — 試著拖曳右下角畫中畫，或切換桌面 1 / 桌面 2",
+    stageHint: "即時互動演示 — 可拖曳懸浮畫中畫、切換模式或體驗桌面滑動",
+    autoTour: "自動演示",
     desktop1: "桌面 1",
     desktop2: "桌面 2",
-    watchGif: "自動演示",
     pipDragHint: "可拖曳",
+    clickToPin: "點擊釘選",
     modeWindow: "視窗",
     modeApp: "應用",
     modeDisplay: "螢幕",
@@ -137,7 +140,22 @@ const i18n = {
   }
 };
 
+// Sliding Segmented Pill Helper
+function updateSlidingPill(container, indicator, activeBtn) {
+  if (!container || !indicator || !activeBtn) return;
+  const cRect = container.getBoundingClientRect();
+  const bRect = activeBtn.getBoundingClientRect();
+  indicator.style.width = `${bRect.width}px`;
+  indicator.style.transform = `translateX(${bRect.left - cRect.left}px)`;
+}
+
 let currentLang = "en";
+const langSwitch = document.getElementById("langSwitch");
+const langIndicator = document.getElementById("langIndicator");
+const spaceSwitcher = document.getElementById("spaceSwitcher");
+const spaceIndicator = document.getElementById("spaceIndicator");
+const hudBar = document.getElementById("hudBar");
+const hudIndicator = document.getElementById("hudIndicator");
 
 function detectLang() {
   const nav = (navigator.language || "en").toLowerCase();
@@ -154,55 +172,241 @@ function applyLang(lang) {
   document.querySelectorAll("[data-i18n]").forEach((el) => {
     const key = el.getAttribute("data-i18n");
     if (dict[key]) {
-      if (key === "heroTitle") {
-        el.innerHTML = dict[key];
-      } else {
-        el.textContent = dict[key];
-      }
+      if (key === "heroTitle") el.innerHTML = dict[key];
+      else el.textContent = dict[key];
     }
   });
 
   document.querySelectorAll(".lang-btn").forEach((btn) => {
-    btn.classList.toggle("active", btn.dataset.lang === currentLang);
+    const active = btn.dataset.lang === currentLang;
+    btn.classList.toggle("active", active);
+    if (active) updateSlidingPill(langSwitch, langIndicator, btn);
+  });
+
+  // Refresh dynamic pill positions after label width changes
+  requestAnimationFrame(() => {
+    const activeSpaceBtn = spaceSwitcher.querySelector(".space-btn.active");
+    const activeHudBtn = hudBar.querySelector(".hud-pill.active");
+    updateSlidingPill(spaceSwitcher, spaceIndicator, activeSpaceBtn);
+    updateSlidingPill(hudBar, hudIndicator, activeHudBtn);
+    spaceLabel.textContent = activeSpace === "2" ? dict.desktop2 : dict.desktop1;
   });
 }
 
 document.querySelectorAll(".lang-btn").forEach((btn) => {
   btn.addEventListener("click", () => applyLang(btn.dataset.lang));
 });
-applyLang(detectLang());
 
-// Interactive Space Switcher
+// Interactive macOS Stage + Choreographed Motion Loop
+const stage = document.getElementById("macosStage");
 const spacesTrack = document.getElementById("spacesTrack");
+const macWallpaper = document.getElementById("macWallpaper");
 const spaceLabel = document.getElementById("spaceLabel");
-const gifOverlay = document.getElementById("gifOverlay");
+const spotlightLayer = document.getElementById("spotlightLayer");
+const spotlightFrame = document.getElementById("spotlightFrame");
+const spotlightTitle = document.getElementById("spotlightTitle");
+const hotkeyToast = document.getElementById("hotkeyToast");
+const menubarHotkey = document.getElementById("menubarHotkey");
+const ghostCursor = document.getElementById("ghostCursor");
+const cursorRipple = document.getElementById("cursorRipple");
+const pipEl = document.getElementById("floatingPip");
+const pipTitle = document.getElementById("pipTitle");
+const autoTourBtn = document.getElementById("autoTourBtn");
+
 let activeSpace = "1";
+let activeMode = "window";
+let autoTourEnabled = true;
+let tourTimers = [];
 
 function setSpace(space) {
   activeSpace = space;
+  spacesTrack.classList.toggle("space-2-active", space === "2");
+  macWallpaper.classList.toggle("space-2", space === "2");
+  spaceLabel.textContent = space === "2" ? i18n[currentLang].desktop2 : i18n[currentLang].desktop1;
   document.querySelectorAll(".space-btn").forEach((b) => {
-    b.classList.toggle("active", b.dataset.space === space);
+    const isAct = b.dataset.space === space;
+    b.classList.toggle("active", isAct);
+    if (isAct) updateSlidingPill(spaceSwitcher, spaceIndicator, b);
   });
-
-  if (space === "gif") {
-    gifOverlay.classList.add("visible");
-  } else {
-    gifOverlay.classList.remove("visible");
-    spacesTrack.classList.toggle("space-2-active", space === "2");
-    spaceLabel.textContent = space === "2" ? i18n[currentLang].desktop2 : i18n[currentLang].desktop1;
-  }
 }
 
-document.querySelectorAll(".space-btn").forEach((btn) => {
-  btn.addEventListener("click", () => setSpace(btn.dataset.space));
+function setMode(mode, showSpotlight = true) {
+  activeMode = mode;
+  document.querySelectorAll(".hud-pill").forEach((p) => {
+    const isAct = p.dataset.mode === mode;
+    p.classList.toggle("active", isAct);
+    if (isAct) updateSlidingPill(hudBar, hudIndicator, p);
+  });
+
+  if (!showSpotlight) {
+    spotlightLayer.classList.remove("visible");
+    return;
+  }
+
+  // Position spotlight highlight frame smoothly based on mode
+  spotlightFrame.classList.toggle("region-mode", mode === "region");
+  const w = stage.clientWidth;
+  const h = stage.clientHeight - 28;
+
+  if (mode === "window") {
+    spotlightFrame.style.left = "32px";
+    spotlightFrame.style.top = "24px";
+    spotlightFrame.style.width = `${Math.round((w - 84) * 0.52)}px`;
+    spotlightFrame.style.height = `${h - 100}px`;
+    spotlightTitle.textContent = `Terminal · ${i18n[currentLang].modeWindow}`;
+    pipEl.classList.remove("cropped-pip");
+    pipTitle.textContent = "Terminal — swift build";
+  } else if (mode === "app") {
+    spotlightFrame.style.left = `${Math.round(32 + (w - 84) * 0.52 + 20)}px`;
+    spotlightFrame.style.top = "24px";
+    spotlightFrame.style.width = `${Math.round((w - 84) * 0.48)}px`;
+    spotlightFrame.style.height = `${h - 100}px`;
+    spotlightTitle.textContent = `Xcode · ${i18n[currentLang].modeApp}`;
+    pipEl.classList.remove("cropped-pip");
+  } else if (mode === "display") {
+    spotlightFrame.style.left = "14px";
+    spotlightFrame.style.top = "12px";
+    spotlightFrame.style.width = `${w - 28}px`;
+    spotlightFrame.style.height = `${h - 24}px`;
+    spotlightTitle.textContent = `Studio Display · 5120 × 2880`;
+    pipEl.classList.remove("cropped-pip");
+  } else if (mode === "region") {
+    spotlightFrame.style.left = "46px";
+    spotlightFrame.style.top = `${Math.round(h * 0.44)}px`;
+    spotlightFrame.style.width = `${Math.round((w - 84) * 0.46)}px`;
+    spotlightFrame.style.height = "92px";
+    spotlightTitle.textContent = `320 × 92 · ${i18n[currentLang].modeRegion}`;
+    pipEl.classList.add("cropped-pip");
+    pipTitle.textContent = "Terminal · Region Crop";
+  }
+  spotlightLayer.classList.add("visible");
+}
+
+function stopAutoTour() {
+  if (!autoTourEnabled) return;
+  autoTourEnabled = false;
+  autoTourBtn.classList.remove("active");
+  tourTimers.forEach(clearTimeout);
+  tourTimers = [];
+  ghostCursor.classList.remove("visible");
+  hotkeyToast.classList.remove("visible");
+  spotlightLayer.classList.remove("visible");
+  pipEl.classList.remove("hidden-pip");
+}
+
+function schedule(ms, fn) {
+  const id = setTimeout(() => {
+    if (autoTourEnabled) fn();
+  }, ms);
+  tourTimers.push(id);
+}
+
+function runAutoTourCycle() {
+  if (!autoTourEnabled) return;
+  tourTimers.forEach(clearTimeout);
+  tourTimers = [];
+
+  // Reset to Desktop 1, PiP hidden for choreography start
+  setSpace("1");
+  pipEl.style.left = "";
+  pipEl.style.top = "";
+  pipEl.style.right = "22px";
+  pipEl.style.bottom = "72px";
+  pipEl.classList.add("hidden-pip");
+  pipEl.classList.remove("cropped-pip");
+  spotlightLayer.classList.remove("visible");
+
+  // 0.4s: Show hotkey press ⌥⌘P
+  schedule(400, () => {
+    hotkeyToast.classList.add("visible");
+    menubarHotkey.classList.add("flash");
+  });
+
+  // 1.15s: Hide toast, glide cursor to Terminal & activate Spotlight Window mode
+  schedule(1150, () => {
+    hotkeyToast.classList.remove("visible");
+    menubarHotkey.classList.remove("flash");
+    ghostCursor.style.left = "28%";
+    ghostCursor.style.top = "48%";
+    ghostCursor.classList.add("visible");
+    setMode("window", true);
+  });
+
+  // 2.2s: Click ripple & pin PiP!
+  schedule(2250, () => {
+    cursorRipple.classList.remove("pop");
+    void cursorRipple.offsetWidth;
+    cursorRipple.classList.add("pop");
+  });
+
+  schedule(2500, () => {
+    spotlightLayer.classList.remove("visible");
+    pipEl.classList.remove("hidden-pip");
+  });
+
+  // 3.6s: Smooth macOS Space Swipe Desktop 1 -> Desktop 2 while PiP stays pinned!
+  schedule(3650, () => {
+    ghostCursor.style.left = "76%";
+    ghostCursor.style.top = "66%";
+    setSpace("2");
+  });
+
+  // 5.5s: Preview Region mode briefly on Desktop 1
+  schedule(5700, () => {
+    setSpace("1");
+    setMode("region", true);
+  });
+
+  schedule(6900, () => {
+    spotlightLayer.classList.remove("visible");
+    setMode("window", false);
+    ghostCursor.classList.remove("visible");
+  });
+
+  // Loop smoothly
+  schedule(8200, () => runAutoTourCycle());
+}
+
+autoTourBtn.addEventListener("click", () => {
+  if (autoTourEnabled) {
+    stopAutoTour();
+  } else {
+    autoTourEnabled = true;
+    autoTourBtn.classList.add("active");
+    runAutoTourCycle();
+  }
 });
 
-// HUD mode toggle
+document.querySelectorAll(".space-btn").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    stopAutoTour();
+    setSpace(btn.dataset.space);
+  });
+});
+
 document.querySelectorAll(".hud-pill").forEach((pill) => {
   pill.addEventListener("click", () => {
-    document.querySelectorAll(".hud-pill").forEach((p) => p.classList.remove("active"));
-    pill.classList.add("active");
+    stopAutoTour();
+    const mode = pill.dataset.mode;
+    setMode(mode, true);
+    clearTimeout(window._hudFadeTimer);
+    window._hudFadeTimer = setTimeout(() => {
+      spotlightLayer.classList.remove("visible");
+    }, 1500);
   });
+});
+
+// Subtle 3D perspective tilt on hero stage
+stage.addEventListener("pointermove", (e) => {
+  if (dragging) return;
+  const r = stage.getBoundingClientRect();
+  const nx = (e.clientX - r.left) / r.width - 0.5;
+  const ny = (e.clientY - r.top) / r.height - 0.5;
+  stage.style.transform = `rotateX(${(-ny * 3.2).toFixed(2)}deg) rotateY(${(nx * 3.6).toFixed(2)}deg)`;
+});
+
+stage.addEventListener("pointerleave", () => {
+  stage.style.transform = "rotateX(0deg) rotateY(0deg)";
 });
 
 // Live simulated build progress inside Terminal + PiP
@@ -217,20 +421,20 @@ const pipLiveDot = document.getElementById("pipLiveDot");
 setInterval(() => {
   if (isPaused) return;
   progress = progress >= 100 ? 18 : progress + 2;
-  const text = progress >= 98 ? "✓ BUILD SUCCEEDED (100%)" : `▸ Building Swift modules… ${progress}%`;
+  const text = progress >= 98 ? "✓ BUILD SUCCEEDED (100%)" : `▸ Optimizing Swift modules… ${progress}%`;
   termBar1.style.width = `${progress}%`;
   pipBar.style.width = `${progress}%`;
   termStatus1.textContent = text;
   pipStatus.textContent = text;
-}, 350);
+}, 320);
 
-// PiP Controls (Pause, Opacity, Space Switch)
-const pipEl = document.getElementById("floatingPip");
+// PiP Controls
 const opacities = [1, 0.65, 0.38];
 let opacityIdx = 0;
 
 document.getElementById("pipPauseBtn").addEventListener("click", (e) => {
   e.stopPropagation();
+  stopAutoTour();
   isPaused = !isPaused;
   e.currentTarget.textContent = isPaused ? "▶" : "⏸";
   pipLiveDot.classList.toggle("paused", isPaused);
@@ -238,28 +442,32 @@ document.getElementById("pipPauseBtn").addEventListener("click", (e) => {
 
 document.getElementById("pipOpacityBtn").addEventListener("click", (e) => {
   e.stopPropagation();
+  stopAutoTour();
   opacityIdx = (opacityIdx + 1) % opacities.length;
   pipEl.style.opacity = String(opacities[opacityIdx]);
 });
 
 document.getElementById("pipSnapBtn").addEventListener("click", (e) => {
   e.stopPropagation();
+  stopAutoTour();
   setSpace(activeSpace === "1" ? "2" : "1");
 });
 
-// Draggable PiP with gentle edge snapping inside macosStage
-const stage = document.getElementById("macosStage");
+// Draggable PiP with magnetic corner edge-snapping
 let dragging = false;
 let startX = 0, startY = 0, origLeft = 0, origTop = 0;
 
 pipEl.addEventListener("pointerdown", (e) => {
   if (e.target.closest("button")) return;
+  stopAutoTour();
   dragging = true;
+  stage.style.transform = "rotateX(0deg) rotateY(0deg)";
   pipEl.setPointerCapture(e.pointerId);
   const stageRect = stage.getBoundingClientRect();
   const pipRect = pipEl.getBoundingClientRect();
   origLeft = pipRect.left - stageRect.left;
   origTop = pipRect.top - stageRect.top;
+  pipEl.style.transition = "none";
   pipEl.style.right = "auto";
   pipEl.style.bottom = "auto";
   pipEl.style.left = `${origLeft}px`;
@@ -272,17 +480,56 @@ pipEl.addEventListener("pointermove", (e) => {
   if (!dragging) return;
   const stageRect = stage.getBoundingClientRect();
   const pipRect = pipEl.getBoundingClientRect();
-  const maxLeft = stageRect.width - pipRect.width - 12;
-  const maxTop = stageRect.height - pipRect.height - 62;
-  const nextLeft = Math.min(Math.max(origLeft + (e.clientX - startX), 12), maxLeft);
+  const maxLeft = stageRect.width - pipRect.width - 14;
+  const maxTop = stageRect.height - pipRect.height - 64;
+  const nextLeft = Math.min(Math.max(origLeft + (e.clientX - startX), 14), maxLeft);
   const nextTop = Math.min(Math.max(origTop + (e.clientY - startY), 38), maxTop);
   pipEl.style.left = `${nextLeft}px`;
   pipEl.style.top = `${nextTop}px`;
 });
 
 pipEl.addEventListener("pointerup", () => {
+  if (!dragging) return;
   dragging = false;
+  pipEl.style.transition = "left 0.35s cubic-bezier(0.16, 1, 0.3, 1), top 0.35s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.24s";
+
+  // Gentle edge snapping when released near borders
+  const stageRect = stage.getBoundingClientRect();
+  const pipRect = pipEl.getBoundingClientRect();
+  const curLeft = pipRect.left - stageRect.left;
+  const curTop = pipRect.top - stageRect.top;
+  const maxLeft = stageRect.width - pipRect.width - 18;
+  const maxTop = stageRect.height - pipRect.height - 68;
+
+  if (curLeft < 44) pipEl.style.left = "18px";
+  else if (maxLeft - curLeft < 44) pipEl.style.left = `${maxLeft}px`;
+
+  if (curTop < 64) pipEl.style.top = "42px";
+  else if (maxTop - curTop < 44) pipEl.style.top = `${maxTop}px`;
 });
+
+// Mouse-tracking iridescent spotlight on Bento Cards
+document.querySelectorAll(".bento-card").forEach((card) => {
+  card.addEventListener("pointermove", (e) => {
+    const r = card.getBoundingClientRect();
+    card.style.setProperty("--mx", `${e.clientX - r.left}px`);
+    card.style.setProperty("--my", `${e.clientY - r.top}px`);
+  });
+});
+
+// Scroll Reveal Observer
+const observer = new IntersectionObserver(
+  (entries) => {
+    entries.forEach((entry) => {
+      if (entry.isIntersecting) {
+        entry.target.classList.add("in-view");
+        observer.unobserve(entry.target);
+      }
+    });
+  },
+  { threshold: 0.14 }
+);
+document.querySelectorAll(".reveal").forEach((el) => observer.observe(el));
 
 // Copy install command
 document.getElementById("copyCmdBtn").addEventListener("click", async (e) => {
@@ -296,4 +543,16 @@ document.getElementById("copyCmdBtn").addEventListener("click", async (e) => {
   } catch {
     // Fallback ignored
   }
+});
+
+// Initialize layout, language, and choreographed auto-tour
+window.addEventListener("load", () => {
+  applyLang(detectLang());
+  runAutoTourCycle();
+});
+
+window.addEventListener("resize", () => {
+  updateSlidingPill(langSwitch, langIndicator, langSwitch.querySelector(".lang-btn.active"));
+  updateSlidingPill(spaceSwitcher, spaceIndicator, spaceSwitcher.querySelector(".space-btn.active"));
+  updateSlidingPill(hudBar, hudIndicator, hudBar.querySelector(".hud-pill.active"));
 });
