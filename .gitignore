@@ -20,3 +20,6 @@ build/
 *.dSYM.zip
 *.dSYM
 *.app
+
+# Cloudflare Wrangler
+.wrangler/
