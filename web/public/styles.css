@@ -1126,6 +1126,7 @@ body {
   box-shadow: 0 24px 54px rgba(15, 23, 42, 0.34), 0 0 0 1px rgba(37, 99, 235, 0.25);
   z-index: 22;
   cursor: grab;
+  touch-action: none;
   overflow: hidden;
   transition: opacity 0.28s, transform 0.68s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.2s, width 0.4s var(--spring);
 }
@@ -1558,6 +1559,76 @@ body {
   .nav-links { display: none; }
   .bento-grid, .dl-cards { grid-template-columns: 1fr; }
   .bento-card.span-2 { grid-column: span 1; }
-  .floating-pip { width: 220px; right: 12px; bottom: 62px; }
   .mock-editor { display: none; }
+  .stage-controls { justify-content: center; text-align: center; }
+  .floating-pip { width: 228px; right: 14px; bottom: 82px; }
+  .floating-pip.morph-origin { transform: translate(-120px, -80px) scale(1.1); }
+}
+
+@media (max-width: 560px) {
+  .nav-wrap { top: 10px; padding: 0 12px; }
+  .nav { height: 50px; padding: 0 8px 0 12px; }
+  .brand-tag { display: none; }
+  .brand-name { font-size: 14px; }
+  .lang-btn { padding: 4px 7px; font-size: 11px; }
+  .btn-nav { padding: 6px 11px; font-size: 12px; }
+
+  .hero { padding: 42px 16px 32px; }
+  .hero-pill { font-size: 11px; padding: 5px 11px; max-width: 100%; }
+  .hero-cta { flex-direction: column; align-items: stretch; margin-bottom: 34px; }
+  .btn-primary, .btn-secondary { justify-content: center; }
+
+  .stage-hint { font-size: 12px; }
+  .stage-control-right { width: 100%; justify-content: center; }
+
+  .macos-stage {
+    aspect-ratio: auto;
+    min-height: 360px;
+    height: 370px;
+    border-radius: 18px;
+  }
+
+  .mac-menubar { font-size: 10px; padding: 0 10px; }
+  .menubar-left span:nth-child(n+4) { display: none; }
+  .menubar-hotkey { display: none; }
+
+  .space-pane { padding: 14px 12px 68px; gap: 0; }
+  .win-body { padding: 10px 12px; font-size: 10px; line-height: 1.6; }
+  .url-pill { max-width: 62%; overflow: hidden; text-overflow: ellipsis; font-size: 9.5px; padding: 2px 9px; }
+  .browser-body { padding: 12px 14px; gap: 8px; }
+  .gh-header { font-size: 11.5px; flex-wrap: wrap; gap: 6px; }
+  .gh-meta { font-size: 10px; }
+  .check-row { font-size: 10px; }
+  .check-row span:last-child { display: none; }
+  .gh-diff { font-size: 9px; padding: 8px 10px; }
+
+  .floating-pip {
+    width: 204px;
+    right: 10px;
+    bottom: 70px;
+    border-radius: 12px;
+  }
+  .floating-pip.cropped-pip { width: 196px; }
+  .floating-pip.morph-origin { transform: translate(-45px, -60px) scale(1.08); }
+  .pip-header { padding: 5px 8px; font-size: 9.5px; }
+  .pip-drag-hint { display: none; }
+  .pip-screen { padding: 7px 9px 8px; font-size: 9.5px; }
+  .pip-controls { padding: 0 8px 7px; }
+  .pip-controls button { width: 24px; height: 22px; font-size: 10px; }
+
+  .hud-bar { bottom: 32px; padding: 3px; max-width: calc(100% - 16px); }
+  .hud-pill { padding: 5px 8px; font-size: 10.5px; gap: 3px; }
+  .hud-pill kbd { display: none; }
+  .mac-dock { bottom: 5px; padding: 4px 8px; gap: 6px; }
+  .dock-app, .dock-pippin { width: 14px; height: 14px; }
+
+  .section { padding: 56px 16px 0; }
+  .bento-card { padding: 20px; }
+  .shortcut-row { padding: 14px 16px; font-size: 13px; gap: 10px; }
+  .keys kbd { padding: 3px 8px; font-size: 11px; }
+
+  .download-box { padding: 32px 18px; border-radius: 22px; }
+  .install-tip { width: 100%; }
+  .code-copy { max-width: 100%; overflow-x: auto; padding: 6px 8px 6px 10px; }
+  .code-copy code { font-size: 10.5px; white-space: nowrap; }
 }
