@@ -291,7 +291,7 @@ function stopAutoTour() {
   ghostCursor.classList.remove("visible");
   hotkeyToast.classList.remove("visible");
   spotlightLayer.classList.remove("visible");
-  pipEl.classList.remove("hidden-pip");
+  pipEl.classList.remove("morph-origin");
 }
 
 function schedule(ms, fn) {
@@ -306,65 +306,87 @@ function runAutoTourCycle() {
   tourTimers.forEach(clearTimeout);
   tourTimers = [];
 
-  // Reset to Desktop 1, PiP hidden for choreography start
+  // Reset to Desktop 1, PiP positioned at Terminal origin ready to physically morph out
   setSpace("1");
   pipEl.style.left = "";
   pipEl.style.top = "";
   pipEl.style.right = "22px";
-  pipEl.style.bottom = "72px";
-  pipEl.classList.add("hidden-pip");
+  pipEl.style.bottom = "88px";
+  pipEl.classList.add("morph-origin");
   pipEl.classList.remove("cropped-pip");
+  pipTitle.textContent = "Terminal — swift build";
   spotlightLayer.classList.remove("visible");
 
-  // 0.4s: Show hotkey press ⌥⌘P
-  schedule(400, () => {
+  // 0.35s: Press ⌥⌘P hotkey
+  schedule(350, () => {
     hotkeyToast.classList.add("visible");
     menubarHotkey.classList.add("flash");
   });
 
-  // 1.15s: Hide toast, glide cursor to Terminal & activate Spotlight Window mode
-  schedule(1150, () => {
+  // 1.1s: Cursor glides to Terminal & Spotlight highlights it
+  schedule(1100, () => {
     hotkeyToast.classList.remove("visible");
     menubarHotkey.classList.remove("flash");
-    ghostCursor.style.left = "28%";
-    ghostCursor.style.top = "48%";
+    ghostCursor.style.left = "27%";
+    ghostCursor.style.top = "45%";
     ghostCursor.classList.add("visible");
     setMode("window", true);
   });
 
-  // 2.2s: Click ripple & pin PiP!
-  schedule(2250, () => {
+  // 2.2s: Tactile click ripple -> Terminal physically morphs into bottom-right PiP!
+  schedule(2200, () => {
     cursorRipple.classList.remove("pop");
     void cursorRipple.offsetWidth;
     cursorRipple.classList.add("pop");
   });
 
-  schedule(2500, () => {
+  schedule(2420, () => {
     spotlightLayer.classList.remove("visible");
-    pipEl.classList.remove("hidden-pip");
+    pipEl.classList.remove("morph-origin");
   });
 
-  // 3.6s: Smooth macOS Space Swipe Desktop 1 -> Desktop 2 while PiP stays pinned!
+  // 3.6s: Authentic macOS Space swipe Desktop 1 -> Desktop 2 (GitHub PR in Safari) while PiP stays pinned!
   schedule(3650, () => {
-    ghostCursor.style.left = "76%";
-    ghostCursor.style.top = "66%";
+    ghostCursor.style.left = "74%";
+    ghostCursor.style.top = "62%";
     setSpace("2");
   });
 
-  // 5.5s: Preview Region mode briefly on Desktop 1
-  schedule(5700, () => {
+  // 5.8s: Swipe back to Desktop 1 and demonstrate live Region drag-to-crop marquee
+  schedule(5850, () => {
     setSpace("1");
-    setMode("region", true);
   });
 
-  schedule(6900, () => {
+  schedule(6600, () => {
+    ghostCursor.style.left = "10%";
+    ghostCursor.style.top = "46%";
+    setMode("region", true);
+    spotlightFrame.style.transition = "none";
+    spotlightFrame.style.left = "44px";
+    spotlightFrame.style.top = `${Math.round((stage.clientHeight - 28) * 0.44)}px`;
+    spotlightFrame.style.width = "40px";
+    spotlightFrame.style.height = "26px";
+    spotlightTitle.textContent = `40 × 26 · ${i18n[currentLang].modeRegion}`;
+  });
+
+  schedule(6800, () => {
+    spotlightFrame.style.transition = "width 0.72s cubic-bezier(0.22, 1, 0.36, 1), height 0.72s cubic-bezier(0.22, 1, 0.36, 1)";
+    ghostCursor.style.left = "46%";
+    ghostCursor.style.top = "63%";
+    spotlightFrame.style.width = `${Math.round((stage.clientWidth - 84) * 0.46)}px`;
+    spotlightFrame.style.height = "92px";
+    spotlightTitle.textContent = `340 × 92 · ${i18n[currentLang].modeRegion}`;
+  });
+
+  schedule(7850, () => {
     spotlightLayer.classList.remove("visible");
+    spotlightFrame.style.transition = "";
     setMode("window", false);
     ghostCursor.classList.remove("visible");
   });
 
-  // Loop smoothly
-  schedule(8200, () => runAutoTourCycle());
+  // Seamless loop
+  schedule(9100, () => runAutoTourCycle());
 }
 
 autoTourBtn.addEventListener("click", () => {

@@ -146,60 +146,75 @@
                 <div class="mock-window mock-editor" id="mockEditor">
                   <div class="win-bar">
                     <div class="traffic"><i></i><i></i><i></i></div>
-                    <span>Xcode — Pippin.xcodeproj</span>
+                    <span>CaptureEngine.swift — Pippin</span>
                   </div>
                   <div class="win-body editor-layout">
                     <div class="editor-side">
-                      <div class="sk-line active"></div>
-                      <div class="sk-line"></div>
-                      <div class="sk-line short"></div>
-                      <div class="sk-line"></div>
-                      <div class="sk-line mid"></div>
+                      <div class="file-item active"><span class="f-dot blue"></span>CaptureEngine.swift</div>
+                      <div class="file-item"><span class="f-dot cyan"></span>PiPWindowController.swift</div>
+                      <div class="file-item"><span class="f-dot iris"></span>ScreenPicker.swift</div>
+                      <div class="file-item"><span class="f-dot mint"></span>SettingsView.swift</div>
+                      <div class="file-item"><span class="f-dot amber"></span>L10n.swift</div>
                     </div>
-                    <div class="editor-main">
-                      <div class="sk-card">
-                        <div class="sk-pill"></div>
-                        <div class="sk-line wide"></div>
-                        <div class="sk-line mid"></div>
-                      </div>
-                      <div class="sk-line wide"></div>
-                      <div class="sk-line"></div>
-                      <div class="sk-line short"></div>
+                    <div class="editor-code mono">
+                      <div><span class="ln">1</span><span class="kw">import</span> <span class="ty">ScreenCaptureKit</span></div>
+                      <div><span class="ln">2</span><span class="kw">import</span> <span class="ty">IOSurface</span></div>
+                      <div><span class="ln">3</span></div>
+                      <div><span class="ln">4</span><span class="kw">@MainActor</span></div>
+                      <div><span class="ln">5</span><span class="kw">final class</span> <span class="ty">CaptureEngine</span> {</div>
+                      <div><span class="ln">6</span>  <span class="kw">let</span> filter = <span class="ty">SCContentFilter</span>(</div>
+                      <div><span class="ln">7</span>    desktopIndependentWindow: win</div>
+                      <div><span class="ln">8</span>  )</div>
+                      <div><span class="ln">9</span>  <span class="cm">// Zero-copy GPU surface swap</span></div>
+                      <div><span class="ln">10</span>  layer.contents = ioSurface</div>
+                      <div><span class="ln">11</span>}</div>
                     </div>
                   </div>
                 </div>
               </div>
 
+              <!-- Authentic macOS Space Gap -->
+              <div class="space-gap" aria-hidden="true"></div>
+
               <!-- Space 2 -->
               <div class="space-pane space-2">
-                <div class="mock-window mock-design">
-                  <div class="win-bar">
+                <div class="mock-window mock-browser">
+                  <div class="win-bar browser-bar">
                     <div class="traffic"><i></i><i></i><i></i></div>
-                    <span>Figma — Product Design (Desktop 2)</span>
-                  </div>
-                  <div class="win-body design-layout">
-                    <div class="design-side">
-                      <div class="sk-line active iris"></div>
-                      <div class="sk-line"></div>
-                      <div class="sk-line short"></div>
-                      <div class="sk-line"></div>
-                      <div class="sk-line mid"></div>
+                    <div class="url-pill">
+                      <span class="lock-glyph">🔒</span>
+                      <span>github.com/ctudoudou/Pippin/pull/42</span>
                     </div>
-                    <div class="design-canvas">
-                      <div class="canvas-hero">
-                        <div class="canvas-badge"></div>
-                        <div class="canvas-title"></div>
-                        <div class="canvas-sub"></div>
-                      </div>
-                      <div class="canvas-grid">
-                        <div class="canvas-tile"></div>
-                        <div class="canvas-tile"></div>
-                        <div class="canvas-tile"></div>
-                      </div>
+                  </div>
+                  <div class="win-body browser-body">
+                    <div class="gh-header">
+                      <span class="gh-badge open">● Open</span>
+                      <strong>feat: zero-copy IOSurface pipeline &amp; drag-to-crop Region PiP</strong>
+                    </div>
+                    <div class="gh-meta">ctudoudou wants to merge 4 commits into <code>main</code> · +377 −59</div>
+                    <div class="gh-checks">
+                      <div class="check-row"><span class="ck-ok">✓</span> <strong>macOS 15+ Universal Build</strong> <span>arm64 + x86_64 passed in 17s</span></div>
+                      <div class="check-row"><span class="ck-ok">✓</span> <strong>Swift 6 Strict Concurrency</strong> <span>0 warnings, 0 data races</span></div>
+                      <div class="check-row"><span class="ck-ok">✓</span> <strong>Cloudflare Workers Deploy</strong> <span>pippin.tdzero.com live</span></div>
+                    </div>
+                    <div class="gh-diff mono">
+                      <div class="diff-add">+ config.sourceRect = clampedCropRect</div>
+                      <div class="diff-add">+ config.ignoreShadowsSingleWindow = true</div>
+                      <div class="diff-add">+ layer.contents = CVPixelBufferGetIOSurface(buf)</div>
                     </div>
                   </div>
                 </div>
               </div>
+            </div>
+
+            <!-- Subtle macOS Glass Dock -->
+            <div class="mac-dock" aria-hidden="true">
+              <span class="dock-app finder"></span>
+              <span class="dock-app safari"></span>
+              <span class="dock-app xcode"></span>
+              <span class="dock-app terminal"></span>
+              <span class="dock-sep"></span>
+              <img src="assets/icon.png" alt="" class="dock-pippin" />
             </div>
 
             <!-- Spotlight Dim & Highlight Ring Layer -->
