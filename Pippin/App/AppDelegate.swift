@@ -2,7 +2,7 @@ import AppKit
 import SwiftUI
 
 @MainActor
-final class AppDelegate: NSObject, NSApplicationDelegate {
+final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var statusItem: NSStatusItem?
     private var settingsWindowController: NSWindowController?
 
@@ -96,15 +96,33 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func buildStatusMenu() -> NSMenu {
-        let l10n = L10n.shared
         let menu = NSMenu()
+        menu.delegate = self
+        populateStatusMenu(menu)
+        return menu
+    }
+
+    func menuNeedsUpdate(_ menu: NSMenu) {
+        populateStatusMenu(menu)
+    }
+
+    private func populateStatusMenu(_ menu: NSMenu) {
+        menu.removeAllItems()
+        let l10n = L10n.shared
+
         let newItem = NSMenuItem(title: l10n.t(.menuPickSource), action: #selector(menuStartPicker), keyEquivalent: "")
         newItem.target = self
         menu.addItem(newItem)
 
-        let closeAllItem = NSMenuItem(title: l10n.t(.menuCloseAll), action: #selector(menuCloseAllPiP), keyEquivalent: "")
-        closeAllItem.target = self
-        menu.addItem(closeAllItem)
+        if PiPWindowManager.shared.activeCount > 0 {
+            let closeAllItem = NSMenuItem(
+                title: "\(l10n.t(.menuCloseAll)) (\(PiPWindowManager.shared.activeCount))",
+                action: #selector(menuCloseAllPiP),
+                keyEquivalent: ""
+            )
+            closeAllItem.target = self
+            menu.addItem(closeAllItem)
+        }
 
         menu.addItem(.separator())
 
@@ -115,7 +133,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let quitItem = NSMenuItem(title: l10n.t(.menuQuit), action: #selector(menuQuit), keyEquivalent: "q")
         quitItem.target = self
         menu.addItem(quitItem)
-        return menu
     }
 
     @objc private func menuStartPicker() {

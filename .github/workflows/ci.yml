@@ -1,0 +1,42 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "Pippin/**"
+      - "Pippin.xcodeproj/**"
+      - "project.yml"
+      - ".github/workflows/ci.yml"
+  pull_request:
+    branches: [main]
+
+jobs:
+  build:
+    name: Build macOS Universal
+    runs-on: macos-15
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Show Xcode & Swift version
+        run: |
+          xcodebuild -version
+          swift --version
+
+      - name: Build Universal Release (arm64 + x86_64)
+        run: |
+          xcodebuild \
+            -project Pippin.xcodeproj \
+            -scheme Pippin \
+            -configuration Release \
+            -derivedDataPath .build/ci \
+            ONLY_ACTIVE_ARCH=NO \
+            ARCHS="arm64 x86_64" \
+            CODE_SIGN_IDENTITY="-" \
+            build
+
+      - name: Verify Universal Architectures
+        run: |
+          lipo -info .build/ci/Build/Products/Release/Pippin.app/Contents/MacOS/Pippin

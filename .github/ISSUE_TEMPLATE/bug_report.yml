@@ -1,0 +1,49 @@
+name: Bug Report
+description: Report a bug or unexpected behavior in Pippin
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+      description: Describe the issue clearly and concisely.
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to Reproduce
+      placeholder: |
+        1. Press ⌥⌘P
+        2. Select a window / region
+        3. Switch to another Space…
+    validations:
+      required: true
+
+  - type: input
+    id: macos
+    attributes:
+      label: macOS Version
+      placeholder: e.g. macOS 15.3 (Sequoia)
+    validations:
+      required: true
+
+  - type: dropdown
+    id: arch
+    attributes:
+      label: Mac Architecture
+      options:
+        - Apple Silicon (arm64)
+        - Intel (x86_64)
+    validations:
+      required: true
+
+  - type: input
+    id: version
+    attributes:
+      label: Pippin Version
+      placeholder: e.g. v0.2.0
+    validations:
+      required: true
