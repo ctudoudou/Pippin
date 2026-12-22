@@ -148,6 +148,30 @@ struct CaptureTarget: Identifiable, Sendable, Equatable {
         }
     }
 
+    var bundleID: String? {
+        switch kind {
+        case let .window(_, _, _, bundleID, _, _): return bundleID
+        case let .windowRegion(_, _, _, bundleID, _, _, _): return bundleID
+        case let .application(_, _, bundleID, _, _): return bundleID
+        case .display, .displayRegion: return nil
+        }
+    }
+
+    /// Only enable pitch-black suspended-frame detection for apps known to suspend
+    /// hardware video compositing on inactive macOS Spaces (e.g. Safari / WebKit / TV),
+    /// preventing false positives on pure-black terminals (such as iTerm2) or dark editors.
+    var shouldGuardInactiveSpaceBlackFrames: Bool {
+        guard let bundleID else { return false }
+        if bundleID == "com.apple.Safari"
+            || bundleID == "com.apple.SafariTechnologyPreview"
+            || bundleID == "com.apple.TV"
+            || bundleID == "com.apple.QuickTimePlayerX"
+            || bundleID.hasPrefix("com.apple.Safari.WebApp") {
+            return true
+        }
+        return false
+    }
+
     @MainActor
     var appIcon: NSImage? {
         if let pid = ownerPID,

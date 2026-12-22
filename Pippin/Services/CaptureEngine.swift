@@ -69,6 +69,7 @@ final class CaptureEngine {
 
             let handler = StreamOutputHandler(
                 targetLayer: targetLayer,
+                enableBlackFrameGuard: target.shouldGuardInactiveSpaceBlackFrames,
                 onFirstFrame: { [weak self] in
                     Task { @MainActor [weak self] in
                         guard let self else { return }
@@ -332,6 +333,7 @@ final class CaptureEngine {
 private final class StreamOutputHandler: NSObject, SCStreamOutput, SCStreamDelegate, @unchecked Sendable {
     private let lock = NSLock()
     private weak var targetLayer: CALayer?
+    private let enableBlackFrameGuard: Bool
     private var isPaused: Bool = false
     private var hasDeliveredFirstFrame: Bool = false
     private var hasNonBlackFrame: Bool = false
@@ -343,11 +345,13 @@ private final class StreamOutputHandler: NSObject, SCStreamOutput, SCStreamDeleg
 
     init(
         targetLayer: CALayer?,
+        enableBlackFrameGuard: Bool,
         onFirstFrame: @escaping @Sendable () -> Void,
         onBlackFrameStateChanged: @escaping @Sendable (Bool) -> Void,
         onStreamStopped: @escaping @Sendable (String) -> Void
     ) {
         self.targetLayer = targetLayer
+        self.enableBlackFrameGuard = enableBlackFrameGuard
         self.onFirstFrame = onFirstFrame
         self.onBlackFrameStateChanged = onBlackFrameStateChanged
         self.onStreamStopped = onStreamStopped
@@ -402,28 +406,31 @@ private final class StreamOutputHandler: NSObject, SCStreamOutput, SCStreamDeleg
 
         guard !paused, let layer else { return }
 
-        // Detect completely pitch-black frames (e.g. Safari WebKit video suspended on inactive Space)
-        // and preserve the last valid frame instead of flashing black.
-        let isPitchBlack = Self.isUniformlyPitchBlack(pixelBuffer)
-        if isPitchBlack && hadNonBlack {
-            if !wasBlackSuspended {
+        // Detect completely pitch-black frames only for apps known to suspend hardware video
+        // compositing on inactive Spaces (e.g. Safari/WebKit/TV) so pure-black terminals
+        // like iTerm2 never trigger false positives.
+        if enableBlackFrameGuard {
+            let isPitchBlack = Self.isUniformlyPitchBlack(pixelBuffer)
+            if isPitchBlack && hadNonBlack {
+                if !wasBlackSuspended {
+                    lock.lock()
+                    isCurrentlyBlackSuspended = true
+                    lock.unlock()
+                    onBlackFrameStateChanged(true)
+                }
+                return
+            } else if !isPitchBlack {
+                var shouldClearSuspended = false
                 lock.lock()
-                isCurrentlyBlackSuspended = true
+                hasNonBlackFrame = true
+                if isCurrentlyBlackSuspended {
+                    isCurrentlyBlackSuspended = false
+                    shouldClearSuspended = true
+                }
                 lock.unlock()
-                onBlackFrameStateChanged(true)
-            }
-            return
-        } else if !isPitchBlack {
-            var shouldClearSuspended = false
-            lock.lock()
-            hasNonBlackFrame = true
-            if isCurrentlyBlackSuspended {
-                isCurrentlyBlackSuspended = false
-                shouldClearSuspended = true
-            }
-            lock.unlock()
-            if shouldClearSuspended {
-                onBlackFrameStateChanged(false)
+                if shouldClearSuspended {
+                    onBlackFrameStateChanged(false)
+                }
             }
         }
 
@@ -441,7 +448,7 @@ private final class StreamOutputHandler: NSObject, SCStreamOutput, SCStreamDeleg
         onStreamStopped(error.localizedDescription)
     }
 
-    /// Ultra-fast 9-point interior pixel probe (< 0.01ms) to detect pitch-black suspended frames.
+    /// Ultra-fast 25-point (5×5) interior pixel probe (< 0.02ms) to detect pitch-black suspended frames.
     private static func isUniformlyPitchBlack(_ pixelBuffer: CVPixelBuffer) -> Bool {
         let width = CVPixelBufferGetWidth(pixelBuffer)
         let height = CVPixelBufferGetHeight(pixelBuffer)
@@ -454,8 +461,9 @@ private final class StreamOutputHandler: NSObject, SCStreamOutput, SCStreamDeleg
         let bytesPerRow = CVPixelBufferGetBytesPerRow(pixelBuffer)
         let ptr = base.assumingMemoryBound(to: UInt8.self)
 
-        let xs = [width / 4, width / 2, (width * 3) / 4]
-        let ys = [height / 4, height / 2, (height * 3) / 4]
+        let fractions = [0.12, 0.31, 0.5, 0.69, 0.88]
+        let xs = fractions.map { min(max(Int(Double(width) * $0), 0), width - 1) }
+        let ys = fractions.map { min(max(Int(Double(height) * $0), 0), height - 1) }
 
         for y in ys {
             let rowOffset = y * bytesPerRow
@@ -464,7 +472,7 @@ private final class StreamOutputHandler: NSObject, SCStreamOutput, SCStreamDeleg
                 let b = ptr[offset]
                 let g = ptr[offset + 1]
                 let r = ptr[offset + 2]
-                if r > 3 || g > 3 || b > 3 {
+                if r > 1 || g > 1 || b > 1 {
                     return false
                 }
             }

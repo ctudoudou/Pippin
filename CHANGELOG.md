@@ -2,6 +2,12 @@
 
 All notable changes to **Pippin** will be documented in this file.
 
+## [0.2.1] - 2026-12-22
+
+### Fixed
+- **Prevent False "System Paused Rendering" on Pure-Black Terminals**: Restricted the inactive-Space pitch-black frame guard to apps known to suspend hardware video compositing (`Safari`, `Safari Technology Preview`, `Safari WebApp`, `Apple TV`, `QuickTime Player`), eliminating false freezes and pause banners on dark/pure-black terminals such as iTerm2 and Terminal.
+- **Tightened Black-Frame Probe**: Upgraded pixel sampling from a `3×3` (9-point) grid to a denser `5×5` (25-point) grid with stricter luminance threshold (`≤ 1`) to reduce false positives on dark browser pages.
+
 ## [0.2.0] - 2026-12-17
 
 ### Added

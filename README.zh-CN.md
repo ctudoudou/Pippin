@@ -41,9 +41,9 @@
 
 前往 [**GitHub Releases**](https://github.com/ctudoudou/Pippin/releases/latest) 下载最新版本：
 
-- **`Pippin-v0.2.0-universal.zip`** *（推荐）* — 通用双架构（同时原生支持 Apple Silicon 与 Intel Mac）
-- **`Pippin-v0.2.0-arm64.zip`** — Apple Silicon（M1 / M2 / M3 / M4+）
-- **`Pippin-v0.2.0-x86_64.zip`** — Intel Mac
+- **`Pippin-v0.2.1-universal.zip`** *（推荐）* — 通用双架构（同时原生支持 Apple Silicon 与 Intel Mac）
+- **`Pippin-v0.2.1-arm64.zip`** — Apple Silicon（M1 / M2 / M3 / M4+）
+- **`Pippin-v0.2.1-x86_64.zip`** — Intel Mac
 
 > **首次打开提示**：公开版本目前采用本地签名（未经 Apple 付费公证），解压将 `Pippin.app` 拖入「应用程序」后，若系统提示无法验证开发者，执行 `xattr -cr /Applications/Pippin.app` 即可正常打开。
 

@@ -47,9 +47,9 @@ When working across multiple macOS Spaces or full-screen apps, you constantly ne
 
 Grab the latest pre-built macOS app from [**GitHub Releases**](https://github.com/ctudoudou/Pippin/releases/latest):
 
-- **`Pippin-v0.2.0-universal.zip`** *(Recommended)* — Native Universal binary for Apple Silicon & Intel Macs
-- **`Pippin-v0.2.0-arm64.zip`** — Apple Silicon (M1 / M2 / M3 / M4+)
-- **`Pippin-v0.2.0-x86_64.zip`** — Intel Mac
+- **`Pippin-v0.2.1-universal.zip`** *(Recommended)* — Native Universal binary for Apple Silicon & Intel Macs
+- **`Pippin-v0.2.1-arm64.zip`** — Apple Silicon (M1 / M2 / M3 / M4+)
+- **`Pippin-v0.2.1-x86_64.zip`** — Intel Mac
 
 > **First Launch Note:** Because public releases are currently ad-hoc signed, unzip `Pippin.app` into `/Applications` and run `xattr -cr /Applications/Pippin.app` if macOS Gatekeeper prompts on first launch.
 
